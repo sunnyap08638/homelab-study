@@ -72,6 +72,16 @@ class AccessTests(unittest.TestCase):
         self.assertEqual(self.request("/api/action", body=body, host=host, forwarded=True,
                                       origin=f"https://{host}")[0], 200)
 
+    def test_storage_rescan_requires_login_and_origin(self):
+        path = "/api/storage/rescan"
+        origin = f"http://{self.local}"
+        self.assertEqual(self.request(path, body="{}", auth=False, origin=origin)[0], 401)
+        self.assertEqual(self.request(path, body="{}", origin="https://unrelated.example")[0], 403)
+        before = self.server.dashboard.storage_timestamp
+        status, _ = self.request(path, body="{}", origin=origin)
+        self.assertEqual(status, 202)
+        self.assertGreater(self.server.dashboard.storage_timestamp, before)
+
 
 class AccountTests(unittest.TestCase):
     def test_rotating_account_replaces_legacy_login_and_keeps_file_private(self):

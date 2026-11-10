@@ -69,7 +69,7 @@
           <section class="panel"><div class="panel-head"><div><h2>How storage is counted</h2><p>Allocated bytes in the configured data directories.</p></div></div><div class="panel-body prose">
           <p>Drive usage includes the operating system, Docker images and other files. Workload figures count their configured data folders, including media libraries that the apps read.</p>
           <p>Mneme has separate figures for its persistent SQLite database and saved media, and its temporary imports. The PVC's 2 GiB request does not cap this local volume.</p></div></section></div>
-        <section class="panel"><div class="panel-head"><div><h2>Workload storage</h2><p id="storage-time">Waiting for the first directory scan.</p></div></div><div id="storage-apps" class="panel-body storage-apps"></div></section>
+        <section class="panel"><div class="panel-head"><div><h2>Workload storage</h2><p id="storage-time" role="status">Waiting for the first directory scan.</p></div><button type="button" id="storage-rescan" disabled>Rescan storage</button></div><div id="storage-apps" class="panel-body storage-apps"></div></section>
       </section>
       <section class="view" id="worker" hidden>
         <div class="page-heading"><div><div class="eyebrow"><i></i> INFERENCE</div><h1>GPU worker</h1><p>Power, model status and local chat for your gaming PC.</p></div></div>

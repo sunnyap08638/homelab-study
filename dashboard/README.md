@@ -107,6 +107,8 @@ ssh -t sunny@100.75.237.37 'sudo bash ~/.local/share/homelab-dashboard/enable-ad
 
 The current Compose and storage mappings in [collect.py](collect.py) reflect your Ubuntu host. Update those mappings if you move a library or Compose project. If you change the privileged helper, review it and rerun the bridge installer to update the root-owned copy.
 
+Use **Storage → Rescan storage** to measure the configured paths immediately. It queues the same scan that runs every five minutes and keeps the previous values visible until the scan finishes. Add storage paths to `VOLUMES` in [collect.py](collect.py) when you configure a new workload. Clio's Docker volume can be measured while its container is running.
+
 ## Ollama and the gaming PC
 
 - The dashboard prefers the Mneme worker configuration from K3s. When that is unavailable, it reads `~/.config/homelab-dashboard/worker.json` on Ubuntu. Passive polling checks installed and loaded models. Model size is the configured model's reported size. Loaded VRAM is Ollama's per-model value, reported through `GET /api/ps`.

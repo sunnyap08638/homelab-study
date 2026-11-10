@@ -9,6 +9,11 @@ class Demo:
     def __init__(self):
         self.stopped = set()
         self.online = False
+        self.storage_timestamp = time.time()
+
+    def request_storage_scan(self):
+        self.storage_timestamp = time.time()
+        return {"status": "ready"}
 
     def snapshot(self):
         disk = [
@@ -26,7 +31,7 @@ class Demo:
             ("navidrome", "Navidrome", "Music streaming", "Docker Compose", 0.6, 92,
              [("Music library", 12.6), ("Database & cache", 0.19)], ["navidrome"]),
             ("project-clio", "Project Clio", "YouTube highlights & clips", "Docker Compose", 0.3, 224,
-             [], ["project-clio-clio-1"]),
+             [("Clips & project data", 0.29)], ["project-clio-clio-1"]),
             ("mneme", "Mneme", "Flashcards & study tools", "K3s", 1.1, 48,
              [("SQLite & saved media", 2.34), ("Temporary imports", 0)], ["home-study / app"]),
         ):
@@ -41,7 +46,8 @@ class Demo:
                       power_on=not self.online, power_off=self.online, chat=True,
                       installed_bytes=18 * 1000 ** 3 if self.online else None,
                       loaded=[] if self.online else None, session="active" if self.online else None)
-        return dict(mode="demo", timestamp=time.time(), storage_timestamp=time.time(),
+        return dict(mode="demo", timestamp=time.time(), storage_timestamp=self.storage_timestamp,
+                    storage_status="ready",
                     host=dict(name="homeserver", processor="Example x86-64 CPU", cores=8, cpu=13.7,
                               memory=4.1 * GIB, memory_total=16 * GIB, uptime=1544222, disks=disk),
                     services=services, worker=worker, admin=True,

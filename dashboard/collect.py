@@ -23,6 +23,7 @@ VOLUMES = {
     "jellyfin": [("Movies", Path("/mnt/media/movies")), ("Television", Path("/mnt/media/tv")),
                  ("Configuration", HOME / "jellyfin/config"), ("Transcode cache", HOME / "jellyfin/cache")],
     "navidrome": [("Music library", Path("/mnt/media/music")), ("Database & cache", HOME / "navidrome/data")],
+    "project-clio": [("Clips & project data", "clio-data")],
     "mneme": [("SQLite & saved media", "mneme-data"), ("Temporary imports", "mneme-temp")],
 }
 ADMIN = "/usr/local/sbin/homelab-dashboard-admin"
@@ -60,6 +61,12 @@ def scan_storage():
     with ThreadPoolExecutor(max_workers=2) as pool:
         measured = dict(zip(paths, pool.map(du, paths), strict=True))
     measured.update(protected)
+    try:
+        # The named Docker volume is readable from Clio while its container is running.
+        output = run("docker", "exec", "project-clio-clio-1", "nice", "-n", "15", "du", "-sxB1", "/data", timeout=20)
+        measured["clio-data"] = int(output.split(maxsplit=1)[0]) if output.strip() else None
+    except COMMAND_ERRORS:
+        pass
     return {app: [{"label": label, "bytes": measured.get(key)} for label, key in volumes]
             for app, volumes in VOLUMES.items()}
 

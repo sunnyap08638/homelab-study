@@ -40,6 +40,8 @@ class Live:
         self.collector = Collector()
         self.latest = None
         self.storage = (None, {})
+        self.storage_status = "queued"
+        self.storage_condition = threading.Condition()
         self.worker = None
         self.worker_config = None
         try:
@@ -53,7 +55,6 @@ class Live:
             self.local_worker_config = {}
             logging.warning("Could not read the local dashboard worker configuration")
         self.refresh = threading.Event()
-        self.refresh_storage = threading.Event()
         self.service_lock = threading.Lock()
         self.worker_lock = threading.Lock()
         threading.Thread(target=self.collect, name="metrics", daemon=True).start()
@@ -61,12 +62,27 @@ class Live:
 
     def collect_storage(self):
         while True:
-            self.refresh_storage.clear()
+            with self.storage_condition:
+                self.storage_status = "scanning"
             try:
-                self.storage = (time.time(), scan_storage())
+                sizes = scan_storage()
             except Exception:
                 logging.exception("Storage collection failed")
-            self.refresh_storage.wait(300)
+                with self.storage_condition:
+                    self.storage_status = "failed"
+            else:
+                with self.storage_condition:
+                    self.storage = (time.time(), sizes)
+                    self.storage_status = "ready"
+            with self.storage_condition:
+                self.storage_condition.wait_for(lambda: self.storage_status == "queued", timeout=300)
+
+    def request_storage_scan(self):
+        with self.storage_condition:
+            if self.storage_status not in {"queued", "scanning"}:
+                self.storage_status = "queued"
+                self.storage_condition.notify()
+            return {"status": self.storage_status}
 
     def collect(self):
         with ThreadPoolExecutor(max_workers=4) as pool:
@@ -84,7 +100,7 @@ class Live:
                     except COMMAND_ERRORS:
                         config, enabled = {}, False
                     if enabled and self.latest and not self.latest["admin"]:
-                        self.refresh_storage.set()
+                        self.request_storage_scan()
                     settings = config.get("worker", {})
                     if not settings.get("OLLAMA_URL"):
                         settings = self.local_worker_config
@@ -117,8 +133,10 @@ class Live:
         snap = self.latest
         if snap is None:
             return None
-        timestamp, sizes = self.storage
-        return {**snap, "storage_timestamp": timestamp,
+        with self.storage_condition:
+            timestamp, sizes = self.storage
+            status = self.storage_status
+        return {**snap, "storage_timestamp": timestamp, "storage_status": status,
                 "services": [{**row, "volumes": sizes.get(row["id"], [])} for row in snap["services"]]}
 
     def action(self, body):
@@ -335,6 +353,9 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(int(length)))
             if not isinstance(body, dict):
                 raise ValueError("Send a JSON object.")
+            if self.path == "/api/storage/rescan":
+                self.json(202, self.server.dashboard.request_storage_scan())
+                return
             if self.path == "/api/clio":
                 self.clio_request("/api/jobs", {"topic": body.get("topic"), "mode": body.get("mode", "review")})
                 return

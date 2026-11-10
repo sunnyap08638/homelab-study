@@ -28,6 +28,7 @@ const views = { overview: "Overview", workloads: "Workloads", storage: "Storage"
 let snapshot;
 let loading = false;
 let stale = true;
+let storageRequestPending = false;
 let busyAction = "";
 let expanded = new Set();
 let chatBusy = false;
@@ -177,6 +178,19 @@ function renderServices(rows) {
   $("storage-apps").innerHTML = rows.map((row) => '<article><h3>' + escape(row.name) + '</h3>' +
     volumeList(row.volumes) + '</article>').join("");
 }
+function renderStorageStatus() {
+  const status = snapshot?.storage_status;
+  const busy = storageRequestPending || status === "queued" || status === "scanning";
+  const lastScan = snapshot?.storage_timestamp;
+  const lastScanLabel = lastScan ? "Last scan at " + timestamp(lastScan) + "." : "Waiting for the first directory scan.";
+  const message = busy ? "Scanning configured storage paths… " + (lastScan ? lastScanLabel : "") :
+    status === "failed" ? "Scan failed. " + (lastScan ? lastScanLabel : "Try again.") : lastScanLabel;
+  const description = $("storage-time");
+  if (description.textContent !== message) description.textContent = message;
+  const button = $("storage-rescan");
+  button.disabled = stale || busy;
+  button.textContent = busy ? "Scanning…" : "Rescan storage";
+}
 function renderPi(pi) {
   if (!pi) return;
   const dnsOnline = Number.isFinite(pi.dns_ms);
@@ -227,7 +241,7 @@ function render() {
   renderServices(snapshot.services);
   renderWorker(snapshot.worker);
   renderPi(snapshot.raspberry_pi);
-  $("storage-time").textContent = snapshot.storage_timestamp ? "Directory scan at " + timestamp(snapshot.storage_timestamp) : "Waiting for the first directory scan.";
+  renderStorageStatus();
   $("processes").innerHTML = snapshot.processes.length ? '<table><thead><tr><th scope="col">PID</th><th scope="col">Process</th><th scope="col">CPU</th><th scope="col">Resident RAM</th></tr></thead><tbody>' +
     snapshot.processes.map((row) => '<tr><td class="mono">' + escape(row.pid) + '</td><td>' + escape(row.name) +
       '</td><td class="mono">' + escape(pct(row.cpu)) + '</td><td class="mono">' + escape(bytes(row.memory)) + '</td></tr>').join("") +
@@ -377,7 +391,7 @@ function showClioResult(status) {
 
 async function updateClio() {
   clearTimeout(clioTimer);
-  if (!clioJob || clioPending) return;
+  if ($("clio").hidden || document.hidden || !clioJob || clioPending) return;
   const job = clioJob;
   try {
     const response = await fetch("/api/clio/" + encodeURIComponent(job), { signal: AbortSignal.timeout(7000) });
@@ -740,6 +754,7 @@ $("clio-youtube-form").addEventListener("submit", async (event) => {
 let clioUploadTimer;
 async function updateClioUploads() {
   clearTimeout(clioUploadTimer);
+  if ($("clio").hidden || document.hidden) return;
   const job = sessionStorage.getItem("clio-youtube-job");
   if (!job) return;
   try {
@@ -910,7 +925,7 @@ function renderWeeklyClips(sources) {
 async function updateWeeklyClips() {
   clearTimeout(weeklyClipTimer);
   const request = ++weeklyClipRequest;
-  if ($("clio-weekly-panel").hidden) return;
+  if ($("clio").hidden || $("clio-weekly-panel").hidden || document.hidden) return;
   const status = $("clio-batch-status");
   let delay = 30000;
   try {
@@ -965,6 +980,7 @@ $("clio-batch-upload").addEventListener("click", () => {
 
 async function updateWeeklyQueue() {
   clearTimeout(weeklyTimer);
+  if ($("clio").hidden || $("clio-weekly-panel").hidden || document.hidden) return;
   const button = $("clio-weekly-scan");
   const status = $("clio-weekly-status");
   try {
@@ -1039,17 +1055,39 @@ $("clio-weekly-scan").addEventListener("click", async () => {
   }
 });
 
-if (clioJob) updateClio();
-updateClioUploads();
-updateWeeklyQueue();
-updateWeeklyClips();
-window.addEventListener("hashchange", () => {
-  if (["#clio-queue", "#clio-weekly"].includes(location.hash)) updateWeeklyQueue();
-  else $("clio-batch-clips").querySelectorAll("video").forEach((video) => video.pause());
+function refreshClioView() {
+  if ($("clio").hidden || $("clio-weekly-panel").hidden || document.hidden) {
+    $("clio-batch-clips").querySelectorAll("video").forEach((video) => video.pause());
+  }
+  updateClio();
+  updateClioUploads();
+  updateWeeklyQueue();
   updateWeeklyClips();
+}
+refreshClioView();
+window.addEventListener("hashchange", refreshClioView);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refresh();
+  refreshClioView();
 });
 
 $("refresh").addEventListener("click", refresh);
+$("storage-rescan").addEventListener("click", async () => {
+  if (storageRequestPending || !snapshot || stale) return;
+  storageRequestPending = true;
+  const previousScan = snapshot.storage_timestamp;
+  renderStorageStatus();
+  try {
+    const { status } = await post("/api/storage/rescan", {});
+    if (snapshot.storage_timestamp === previousScan) snapshot.storage_status = status;
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    storageRequestPending = false;
+    renderStorageStatus();
+    refresh();
+  }
+});
 document.addEventListener("click", (event) => {
   const expander = event.target.closest("[data-expand]");
   if (expander) {
@@ -1177,4 +1215,4 @@ $("send-chat").disabled = true;
 $("clear-chat").disabled = true;
 renderChat();
 refresh();
-setInterval(refresh, 8000);
+setInterval(() => { if (!document.hidden) refresh(); }, 8000);
