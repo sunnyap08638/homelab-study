@@ -126,5 +126,21 @@ transfer unless a newer version explicitly supports paginated cross-host history
 - A live context update traveled Ubuntu → GitHub → Mac → GitHub → Ubuntu.
 - The Mac remote launcher and a shared-branch project preflight both succeeded.
 
-No full native transfer of the original conversation has succeeded. The current
-continuation work is to preserve these notes and verify they reach Ubuntu.
+## Readable message archive
+
+After the native handoff failure, the history-reading tool successfully paged
+through this chat's visible messages. A snapshot containing 73 user/assistant
+messages across 11 turns was saved in Markdown and HTML at:
+
+`/home/sunny/codex-conversation-archive/01a21f9f-73a9-74b3-859e-74649ae4e8d2/`
+
+Read `conversation.md` from a homelab chat or terminal; `conversation.html` is a
+standalone readable version with no external assets. The directory is private
+to the Ubuntu user and outside Git repositories. Local archive files are also
+Git-ignored. Matching checksums verified the Mac and Ubuntu copies.
+
+This is a point-in-time text archive, not a native import or automatic live
+history sync. Tool traces, hidden reasoning and attachment binaries are not
+included. It may end during the response that created it. The original Mac
+conversation remains the full live record; native cross-host transfer has not
+succeeded. The archive can provide detailed source context to a new Ubuntu chat.

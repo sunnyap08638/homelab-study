@@ -21,8 +21,12 @@ they are not an imported conversation transcript.
 - Development checkouts are separate from running services. Deployment and
   actions in external accounts need their own task authorization.
 - Native cross-host handoff of the original Mac chat failed during preparation
-  because its history is paginated. No history was transferred. Preserve the
-  original chat; continue from these notes in a new Ubuntu chat.
+  because its history is paginated. No native chat was imported. A later
+  read-only message archive was saved outside live Codex state at
+  `/home/sunny/codex-conversation-archive/01a21f9f-73a9-74b3-859e-74649ae4e8d2/`.
+  It contains Markdown and HTML snapshots of visible user/assistant messages,
+  excluding tool traces and attachment binaries. It is not committed to GitHub.
+  Preserve the original chat; use the archive and these notes in a new Ubuntu chat.
 
 ## Completed work and validation
 
