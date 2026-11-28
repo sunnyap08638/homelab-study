@@ -2,3 +2,48 @@ __pycache__/
 *.sqlite3*
 .env
 .DS_Store
+
+# Litai runtime credentials and backups belong outside the checkout.
+**/litai/providers.json
+**/litai/token.key
+*.litai-backup.age
+
+# Native Litai build products and personal Xcode state.
+ios/Litai/.build/
+ios/Litai/.swiftpm/
+**/xcuserdata/
+*.xcuserstate
+
+# Separate private auto-apply project (its own repository).
+/auto-apply/
+
+# Standalone Codex infrastructure repo and private sync inventory.
+/codex-homelab/
+/output/codex-project-sync/
+
+
+# BEGIN Codex private project sync exclusions
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+.aws/
+.ssh/
+.codex/
+auth.json
+credentials.json
+youtube-credentials.json
+client_secret*.json
+*.pem
+*.key
+*.sqlite*
+*.db
+*.log
+# END Codex private project sync exclusions

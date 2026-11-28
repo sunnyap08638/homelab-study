@@ -13,6 +13,7 @@ const ratingActions = document.getElementById("rating-actions");
 const ratings = Array.from(ratingActions.querySelectorAll("button"));
 const next = document.getElementById("next-card");
 const retry = document.getElementById("retry-review");
+const editReviewCard = document.getElementById("edit-review-card");
 let queue = [];
 let after = 0;
 let completed = 0;
@@ -39,7 +40,22 @@ function showFace(answer, moveFocus = true) {
   if (!card) return;
   face.hidden = false;
   face.textContent = (answer ? "Answer" : "Question") + (deck ? "" : " · " + card.name);
-  cardPanel.replaceChildren(cardSide(card, answer ? "back" : "front"));
+  const side = answer ? "back" : "front";
+  const attachments = (card.attachments?.[side] || []).map((item, index) => {
+    const media = attachmentElement(item, "Attachment " + (index + 1) + " on the " + cardSides[side]);
+    media.className = "review-attachment";
+    return media;
+  });
+  cardPanel.replaceChildren(cardSide(card, side), ...attachments);
+  editReviewCard.href = "/cards?deck=" + card.deck + "&card=" + card.id;
+  editReviewCard.hidden = false;
+  if (answer && card.figure) {
+    const figure = node("img");
+    figure.className = "review-figure";
+    figure.alt = "Source figure";
+    figure.src = "/api/media/" + card.figure;
+    cardPanel.append(figure);
+  }
   if (answer && card.evidence) cardPanel.append(node("blockquote", card.evidence));
   stage.scrollTop = 0;
   reveal.hidden = answer;
@@ -55,6 +71,7 @@ function showFace(answer, moveFocus = true) {
 }
 
 function showMessage(message) {
+  editReviewCard.hidden = true;
   face.hidden = reveal.hidden = hide.hidden = ratingActions.hidden = next.hidden = true;
   cardPanel.replaceChildren(node("p", message));
 }
@@ -187,6 +204,7 @@ document.addEventListener("keydown", event => {
   if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (event.target.closest("input, textarea, select, audio, [contenteditable]")) return;
   let button;
+  if (event.target.closest("video, audio")) return;
   if (event.key === " " && !event.target.closest("button, a")) button = reveal;
   if (!ratingActions.hidden && /^[1-4]$/.test(event.key)) button = ratings[Number(event.key) - 1];
   if (event.key === "ArrowRight") button = next;

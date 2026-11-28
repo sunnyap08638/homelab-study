@@ -21,10 +21,14 @@ const paths = {
   network: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 7v5m-7 4v-4h14v4"/>',
 };
 paths["project-clio"] = paths.video;
+paths["rental-tracker"] = paths.layers;
+paths["auto-apply-homelab"] = paths.layers;
+paths.litai = paths.clock;
+paths["mount-olympus"] = paths.server;
 const icon = (key) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (paths[key] || paths.layers) + '</svg>';
 document.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = icon(el.dataset.icon); });
 
-const views = { overview: "Overview", workloads: "Workloads", storage: "Storage", worker: "GPU Worker", clio: "Clio", learn: "How it works" };
+const views = { kairos: "Kairos", litai: "Litai", overview: "Overview", workloads: "Workloads", storage: "Storage", worker: "GPU Worker", clio: "Clio", learn: "How it works" };
 let snapshot;
 let loading = false;
 let stale = true;
@@ -47,6 +51,18 @@ function bytes(value) {
 }
 function pct(value) {
   return Number.isFinite(value) ? (value > 0 && value < 0.1 ? "<0.1%" : value.toFixed(1) + "%") : "—";
+}
+function hostCpu(value) {
+  return Number.isFinite(value) && snapshot?.host.cores > 0 ? pct(value / snapshot.host.cores) : "—";
+}
+function coreUsage(value) {
+  if (!Number.isFinite(value)) return "—";
+  return (value > 0 && value < 1 ? "<0.01" : (value / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })) + " logical CPUs";
+}
+function projectLink(row, label = "Open") {
+  if (!row.href) return "";
+  return '<a class="text-link project-open" href="' + escape(row.href) + '"' +
+    (row.href === "/hestia" ? ' target="_blank" rel="noopener noreferrer"' : "") + '>' + escape(label) + ' ↗</a>';
 }
 function total(volumes) {
   return volumes.length && volumes.every((volume) => Number.isFinite(volume.bytes))
@@ -79,18 +95,31 @@ function notify(message) {
 function navigate() {
   const hash = location.hash.slice(1);
   const weekly = hash === "clio-queue" || hash === "clio-weekly";
-  const view = weekly ? "clio" : Object.hasOwn(views, hash) ? hash : "overview";
+  const feeds = hash === "clio-feeds";
+  const analytics = hash === "clio-analytics";
+  const agent = hash === "clio-agent";
+  const view = weekly || feeds || analytics || agent || ["clio-sports", "clio-remix"].includes(hash) ? "clio" :
+    Object.hasOwn(views, hash) ? hash : "overview";
   document.querySelectorAll(".view").forEach((section) => { section.hidden = section.id !== view; });
   document.querySelectorAll("[data-view]").forEach((link) => {
     if (link.dataset.view === view) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
   $("crumb").textContent = views[view];
-  $("clio-search-panel").hidden = weekly;
+  const kairos = $("kairos-frame");
+  if (view === "kairos" && !kairos.getAttribute("src")) kairos.src = kairos.dataset.src;
+  $("clio-search-panel").hidden = weekly || feeds || analytics || agent;
+  $("clio-agent-panel").hidden = !agent;
+  const frame = $("clio-agent-frame");
+  if (agent && !frame.getAttribute("src")) frame.src = frame.dataset.src;
   $("clio-weekly-panel").hidden = !weekly;
-  $("clio-search-tab").toggleAttribute("aria-current", !weekly);
-  $("clio-weekly-tab").toggleAttribute("aria-current", weekly);
-  $(weekly ? "clio-weekly-tab" : "clio-search-tab").setAttribute("aria-current", "page");
+  $("clio-feeds-panel").hidden = !feeds;
+  $("clio-analytics-panel").hidden = !analytics;
+  const active = agent ? "clio-agent-tab" : weekly ? "clio-weekly-tab" : feeds ? "clio-feeds-tab" : analytics ? "clio-analytics-tab" : "clio-search-tab";
+  for (const id of ["clio-search-tab", "clio-feeds-tab", "clio-weekly-tab", "clio-analytics-tab", "clio-agent-tab"]) {
+    if (id === active) $(id).setAttribute("aria-current", "page");
+    else $(id).removeAttribute("aria-current");
+  }
 }
 window.addEventListener("hashchange", navigate);
 navigate();
@@ -147,21 +176,26 @@ function serviceTable(rows, target, details) {
     const isActive = ["Running", "Starting", "Degraded"].includes(row.state);
     let controls = actionButton(row.id, isActive ? "stop" : "start", row.state, isActive ? "Stop" : "Start", row.controls);
     if (row.state === "Degraded") controls = actionButton(row.id, "start", row.state, "Start", row.controls) + controls;
-    if (!row.controls) {
+    if (!row.controls && row.controls_note) {
+      controls = '<small>' + escape(row.controls_note) + '</small>';
+    } else if (!row.controls) {
       const reason = row.state === "Stopping" ? "Waiting for shutdown" : row.id === "mneme" ? "Bridge required" : "Unavailable";
       controls += '<small>' + reason + '</small>';
     }
+    controls += projectLink(row);
     const knownSizes = row.volumes.filter((volume) => Number.isFinite(volume.bytes));
     const partial = knownSizes.length > 0 && knownSizes.length < row.volumes.length;
     markup += '<tr><td>' + appLabel(row, details, open) + '</td><td>' + pill(row.state) + '</td><td>' +
-      escape(row.runtime) + '</td><td class="mono">' + escape(pct(row.cpu)) + '</td><td class="mono">' +
-      escape(bytes(row.memory)) + '</td><td class="mono">' + escape(bytes(total(knownSizes))) +
+      escape(row.runtime) + '</td><td class="mono" title="' + escape(row.shared_with ? "Shares CPU with " + row.shared_with : coreUsage(row.cpu)) + '">' +
+      escape(row.shared_with ? "Shared" : hostCpu(row.cpu)) + '</td><td class="mono" title="' + escape(row.shared_with ? "Shares RAM with " + row.shared_with : "Memory in use") + '">' +
+      escape(row.shared_with ? "Shared" : bytes(row.memory)) + '</td><td class="mono">' + escape(bytes(total(knownSizes))) +
       (partial ? '<small>Partial</small>' : '') +
       '</td><td class="action-col">' + controls + '</td></tr>';
     if (open) {
-      markup += '<tr class="detail-row"><td colspan="7"><div class="detail-grid"><div><h3>Components</h3><ul>' +
+      markup += '<tr class="detail-row"><td colspan="7"><div class="detail-grid"><div><h3>Components</h3>' +
+        (row.shared_with ? '<p class="subtext">CPU and RAM are included in ' + escape(row.shared_with) + '.</p>' : "") + '<ul>' +
         row.components.map((part) => '<li><span>' + escape(part.name) + ' · ' + escape(part.health) +
-          '</span><span>' + escape(pct(part.cpu) + " CPU · " + bytes(part.memory) + " RAM") + '</span></li>').join("") +
+          '</span><span>' + escape(hostCpu(part.cpu) + " host CPU · " + coreUsage(part.cpu) + " · " + bytes(part.memory) + " RAM") + '</span></li>').join("") +
         '</ul></div><div><h3>Disk allocation</h3>' + volumeList(row.volumes) + '</div></div></td></tr>';
     }
   }
@@ -177,6 +211,12 @@ function renderServices(rows) {
   serviceTable(rows, $("all-services"), true);
   $("storage-apps").innerHTML = rows.map((row) => '<article><h3>' + escape(row.name) + '</h3>' +
     volumeList(row.volumes) + '</article>').join("");
+  const projects = $("project-shortcuts");
+  const focusedLink = projects.contains(document.activeElement) ? document.activeElement.getAttribute("href") : null;
+  projects.innerHTML = rows.filter((row) => row.href).map((row) =>
+    '<article><div class="worker-headline"><strong>' + escape(row.name) + '</strong>' + pill(row.state) +
+    '</div><p class="subtext">' + escape(row.description) + '</p>' + projectLink(row, "Open " + row.name) + '</article>').join("");
+  if (focusedLink) projects.querySelector('a[href="' + CSS.escape(focusedLink) + '"]')?.focus({ preventScroll: true });
 }
 function renderStorageStatus() {
   const status = snapshot?.storage_status;
@@ -244,7 +284,7 @@ function render() {
   renderStorageStatus();
   $("processes").innerHTML = snapshot.processes.length ? '<table><thead><tr><th scope="col">PID</th><th scope="col">Process</th><th scope="col">CPU</th><th scope="col">Resident RAM</th></tr></thead><tbody>' +
     snapshot.processes.map((row) => '<tr><td class="mono">' + escape(row.pid) + '</td><td>' + escape(row.name) +
-      '</td><td class="mono">' + escape(pct(row.cpu)) + '</td><td class="mono">' + escape(bytes(row.memory)) + '</td></tr>').join("") +
+      '</td><td class="mono">' + escape(hostCpu(row.cpu)) + '</td><td class="mono">' + escape(bytes(row.memory)) + '</td></tr>').join("") +
     '</tbody></table>' : '<p class="empty">Process details unavailable.</p>';
 }
 
@@ -280,6 +320,14 @@ let clioResult;
 let clioView;
 let clioTrim;
 let trimDrag;
+let clioRequestedTrim;
+let clioTrimFromQueue = false;
+let clioRevisions = {};
+let clioPlayerBinding;
+let clioPlayerAPI;
+let trimSeekTimer;
+let trimSeek;
+let trimRendered;
 const savedClioMode = sessionStorage.getItem("clio-mode");
 $("clio-mode").value = ["auto_queue", "manual"].includes(savedClioMode) ? savedClioMode : "review";
 $("clio-mode").addEventListener("change", () => sessionStorage.setItem("clio-mode", $("clio-mode").value));
@@ -289,16 +337,132 @@ function setClioJob(id) {
   sessionStorage.setItem("clio-job", id);
   $("clio-preview").hidden = true;
   $("clio-queue-link").hidden = true;
-  $("clio-player").removeAttribute("src");
-  $("clio-player").removeAttribute("data-video-id");
+  sourcePlayer();
   clioTrim = null;
+  clioRequestedTrim = null;
+  clioTrimFromQueue = false;
+  clioRevisions = {};
+  trimRendered = null;
   trimDrag = null;
   clioView = null;
   clioResult = null;
 }
 
 function sourcePlayer(videoId, range = "") {
-  $("clio-player").src = "https://www.youtube.com/embed/" + videoId + "?playsinline=1" + range;
+  clearTimeout(trimSeekTimer);
+  trimSeekTimer = null;
+  let frame = $("clio-player");
+  if (clioPlayerBinding) {
+    clearTimeout(clioPlayerBinding.pauseTimer);
+    if (clioPlayerBinding.player) {
+      const replacement = frame.cloneNode(false);
+      frame.before(replacement);
+      clioPlayerBinding.player.destroy();
+      frame.remove();
+      frame = replacement;
+    }
+    clioPlayerBinding = null;
+  }
+  if (!videoId) {
+    frame.removeAttribute("src");
+    delete frame.dataset.videoId;
+    frame.classList.remove("clio-scrubbing");
+    return;
+  }
+  frame.dataset.videoId = videoId;
+  frame.src = "https://www.youtube.com/embed/" + videoId + "?playsinline=1&enablejsapi=1&origin=" +
+    encodeURIComponent(location.origin) + range;
+}
+
+function youtubePlayerAPI() {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (!clioPlayerAPI) {
+    clioPlayerAPI = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://www.youtube.com/iframe_api";
+      const timer = setTimeout(() => reject(new Error("YouTube preview did not load.")), 6000);
+      window.onYouTubeIframeAPIReady = () => {
+        clearTimeout(timer);
+        resolve(window.YT);
+      };
+      script.addEventListener("error", () => {
+        clearTimeout(timer);
+        reject(new Error("YouTube preview is unavailable."));
+      }, { once: true });
+      document.head.append(script);
+    });
+  }
+  return clioPlayerAPI;
+}
+
+function pauseClioScrub(binding) {
+  clearTimeout(binding.pauseTimer);
+  binding.pauseTimer = null;
+  binding.player.pauseVideo();
+  if (binding.restoreSound) binding.player.unMute();
+  binding.restoreSound = false;
+}
+
+function scrubClioPlayer(binding) {
+  if (!binding.ready) return;
+  const { seconds, fetchAhead } = binding.seek;
+  const player = binding.player;
+  if (player.getPlayerState() === 2) {
+    player.seekTo(seconds, fetchAhead);
+    return;
+  }
+  if (!binding.pauseTimer) binding.restoreSound = !player.isMuted();
+  player.mute();
+  player.seekTo(seconds, fetchAhead);
+  clearTimeout(binding.pauseTimer);
+  binding.pauseTimer = setTimeout(() => pauseClioScrub(binding), 1000);
+}
+
+function trimPreviewFrame() {
+  trimSeekTimer = null;
+  const frame = $("clio-player");
+  if (!clioTrim || !frame.dataset.videoId) return;
+  frame.classList.add("clio-scrubbing");
+  if (clioPlayerBinding) {
+    clioPlayerBinding.seek = trimSeek;
+    scrubClioPlayer(clioPlayerBinding);
+    return;
+  }
+  const binding = { seek: trimSeek };
+  clioPlayerBinding = binding;
+  youtubePlayerAPI().then((YT) => {
+    if (binding !== clioPlayerBinding || $("clio-player") !== frame) return;
+    binding.player = new YT.Player(frame, { events: {
+      onReady: () => {
+        if (binding !== clioPlayerBinding) return;
+        binding.ready = true;
+        scrubClioPlayer(binding);
+      },
+      onStateChange: ({ data }) => {
+        if (binding === clioPlayerBinding && data === YT.PlayerState.PLAYING && binding.pauseTimer) pauseClioScrub(binding);
+      },
+    } });
+  }).catch(() => {
+    if (binding === clioPlayerBinding) clioPlayerBinding = null;
+  });
+}
+
+function previewTrimBoundary(part, fetchAhead = true) {
+  trimSeek = { seconds: part === "out" ? Math.max(clioTrim.start, clioTrim.end - 0.04) : clioTrim.start, fetchAhead };
+  if (fetchAhead) {
+    clearTimeout(trimSeekTimer);
+    trimPreviewFrame();
+  } else if (!trimSeekTimer) {
+    trimSeekTimer = setTimeout(trimPreviewFrame, 90);
+  }
+}
+
+function stopTrimScrubbing() {
+  clearTimeout(trimSeekTimer);
+  trimSeekTimer = null;
+  if (clioPlayerBinding?.pauseTimer) {
+    pauseClioScrub(clioPlayerBinding);
+  }
 }
 
 function clipTime(ms) {
@@ -311,6 +475,7 @@ function showClioResult(status) {
   const videoId = result?.video_id;
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId || "")) return;
   clioResult = result;
+  clioRevisions = status.clip_revisions || {};
   $("clio-preview").hidden = false;
   if ($("clio-player").dataset.videoId !== videoId) {
     $("clio-player").dataset.videoId = videoId;
@@ -322,8 +487,9 @@ function showClioResult(status) {
   const moments = result.moments || [];
   const previewing = status.state === "source_review";
   const reviewing = status.state === "review" && !status.weekly_uploads;
-  const editable = reviewing || previewing;
-  const playable = reviewing || ["ready", "publishing", "publish_failed"].includes(status.state);
+  const slots = status.editable_slots || [];
+  const editable = slots.length > 0;
+  const playable = status.state === "review" || ["ready", "publishing", "publish_failed"].includes(status.state);
   $("clio-manual").hidden = !editable;
   $("clio-review-actions").hidden = !reviewing && !previewing;
   $("clio-generate").hidden = !previewing;
@@ -331,13 +497,14 @@ function showClioResult(status) {
   $("clio-destination-label").hidden = $("clio-save").hidden;
   const rejectLabel = previewing ? "Skip video" : "Reject video";
   $("clio-reject").textContent = result.direct_link ? rejectLabel : rejectLabel + " & find next";
-  const view = clioJob + ":" + status.state;
+  const view = JSON.stringify([clioJob, status.state, clioRevisions, slots]);
   if (view === clioView) return;
   clioView = view;
   $("clio-clips").replaceChildren();
   $("clio-highlights").hidden = !moments.length;
   for (const moment of moments) {
     const card = document.createElement("fieldset");
+    card.id = "clio-clip-preview-" + moment.rank;
     const legend = document.createElement("legend");
     legend.textContent = "Clip " + moment.rank + " · " + clipTime(moment.start_ms) + "–" + clipTime(moment.end_ms);
     if (moment.automatic_preview) legend.textContent += " · Auto-selected preview";
@@ -357,6 +524,18 @@ function showClioResult(status) {
       link.rel = "noopener";
       card.append(link);
     }
+    if (slots.includes(moment.rank) && moment.file) {
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "clio-adjust-trim";
+      edit.textContent = "Adjust trim";
+      edit.setAttribute("aria-label", "Adjust trim for clip " + moment.rank);
+      edit.addEventListener("click", () => {
+        selectClioTrim(moment.rank, true);
+        $("clio-player").scrollIntoView({ block: "start" });
+      });
+      card.append(edit);
+    }
     if (reviewing) {
       const decisions = document.createElement("div");
       decisions.className = "clio-decisions";
@@ -375,17 +554,32 @@ function showClioResult(status) {
     $("clio-clips").append(card);
   }
   if (editable) {
-    if (!clioTrim) {
-      const duration = Math.floor(result.duration_seconds);
-      clioTrim = { duration, start: 0, end: Math.min(30, duration) };
-    }
-    drawClioTrim();
-    const slots = [1, 2, 3];
     const occupied = new Set(moments.map((moment) => moment.rank));
     $("clio-slot").replaceChildren(...slots.map((rank) => new Option(
-      (occupied.has(rank) ? "Replace clip " : "Add clip ") + rank, rank
+      (occupied.has(rank) ? "Adjust clip " : "Add clip ") + rank, rank
     )));
-    $("clio-slot").value = slots.find((rank) => !occupied.has(rank)) || 1;
+    const requested = clioRequestedTrim;
+    clioRequestedTrim = null;
+    const rank = slots.includes(requested) ? requested : slots.includes(clioTrim?.rank) ? clioTrim.rank
+      : slots.find((slot) => !occupied.has(slot)) || slots[0];
+    if (clioTrim?.rank !== rank || clioTrim.revision !== clioRevisions[rank] || requested) {
+      selectClioTrim(rank, Boolean(requested));
+    } else {
+      $("clio-slot").value = rank;
+      drawClioTrim();
+    }
+    if (requested && !slots.includes(requested)) notify("That clip is no longer available for editing.");
+    if (trimRendered && status.state === "review") {
+      const { rank: renderedRank, start, end } = trimRendered;
+      trimRendered = null;
+      if (moments.some((moment) => moment.rank === renderedRank && moment.start_ms === start && moment.end_ms === end)) {
+        notify("Adjusted clip is ready to preview.");
+        if (!$("clio-search-panel").hidden) $("clio-clip-preview-" + renderedRank)?.scrollIntoView({ block: "nearest" });
+      }
+    }
+  } else if (clioRequestedTrim && status.state !== "running") {
+    clioRequestedTrim = null;
+    notify("That clip is no longer available for editing.");
   }
 }
 
@@ -414,6 +608,7 @@ async function updateClio() {
       publishing: "Approved clips are queued for YouTube.",
       published: "Approved clips uploaded to YouTube.",
       publish_failed: "Some uploads need attention. Check the YouTube upload status.",
+      cancelled: "The queued YouTube uploads were cancelled.",
       rejected: "Video rejected.",
       expired: "Delivery expired after 24 hours. Submit the topic again to regenerate the clips.",
     };
@@ -460,19 +655,45 @@ $("clio-form").addEventListener("submit", async (event) => {
   });
 });
 
+function selectClioTrim(rank, seek = false) {
+  const moment = clioResult.moments.find((item) => item.rank === rank && item.file);
+  const duration = Math.round(clioResult.duration_seconds * 1000) / 1000;
+  const start = moment ? moment.start_ms / 1000 : 0;
+  const end = moment ? moment.end_ms / 1000 : Math.min(30, duration);
+  clioTrim = { rank, duration, start, end, revision: clioRevisions[rank] };
+  trimDrag = null;
+  $("clio-slot").value = rank;
+  $("clio-trim-heading").textContent = moment ? "Adjust clip " + rank : "Trim a new clip";
+  $("clio-render-trim").textContent = moment ? "Render adjusted clip" : "Render clip";
+  $("clio-trim-back").hidden = !clioTrimFromQueue;
+  drawClioTrim();
+  if (seek) previewTrimBoundary("in");
+}
+
+$("clio-slot").addEventListener("change", (event) => selectClioTrim(Number(event.target.value), true));
+$("clio-trim-reset").addEventListener("click", () => selectClioTrim(clioTrim.rank, true));
+for (const button of document.querySelectorAll("[data-clio-trim]")) {
+  button.addEventListener("click", () => {
+    const part = button.dataset.clioTrim;
+    changeClioTrim(part, clioTrim.start, clioTrim.end, Number(button.dataset.delta));
+    previewTrimBoundary(part);
+  });
+}
+
 function drawClioTrim() {
   const { start, end, duration } = clioTrim;
   const span = trimDrag?.span || Math.min(duration, Math.max(120, end - start + 60));
   const left = trimDrag?.left ?? Math.max(0, Math.min(start - 30, duration - span));
   clioTrim.span = span;
   clioTrim.left = left;
-  const percent = (value) => Math.max(0, Math.min(100, 100 * (value - left) / span));
+  const percent = (value) => Math.max(0, Math.min(100, 100 * (value - left) / (span || 1)));
   const selection = $("clio-trim-selection");
   selection.style.left = percent(start) + "%";
   selection.style.width = (percent(end) - percent(start)) + "%";
+  const minimum = Math.min(1, duration);
   for (const [id, value, min, max] of [
-    ["clio-trim-in", start, Math.max(0, end - 180), end - 1],
-    ["clio-trim-out", end, start + 1, Math.min(duration, start + 180)],
+    ["clio-trim-in", start, Math.max(0, end - 180), end - minimum],
+    ["clio-trim-out", end, start + minimum, Math.min(duration, start + 180)],
   ]) {
     const handle = $(id);
     handle.style.left = percent(value) + "%";
@@ -483,7 +704,10 @@ function drawClioTrim() {
   }
   $("clio-trim-window-start").textContent = clipTime(left * 1000);
   $("clio-trim-window-end").textContent = clipTime((left + span) * 1000);
-  $("clio-trim-summary").textContent = clipTime(start * 1000) + "–" + clipTime(end * 1000) + " · " + (end - start) + " seconds";
+  const exactTime = (value) => clipTime(Math.round(value * 1000)) +
+    (Math.round(value * 1000) % 1000 ? "." + String(Math.round(value * 1000) % 1000).padStart(3, "0").replace(/0+$/, "") : "");
+  $("clio-trim-summary").textContent = exactTime(start) + "–" + exactTime(end) +
+    " · " + Math.round((end - start) * 1000) / 1000 + " seconds";
   $("clio-trim-position").max = duration - (end - start);
   $("clio-trim-position").value = start;
 }
@@ -491,8 +715,9 @@ function drawClioTrim() {
 function changeClioTrim(part, start, end, delta) {
   const { duration } = clioTrim;
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-  if (part === "in") clioTrim.start = clamp(start + delta, Math.max(0, end - 180), end - 1);
-  else if (part === "out") clioTrim.end = clamp(end + delta, start + 1, Math.min(duration, start + 180));
+  const minimum = Math.min(1, duration);
+  if (part === "in") clioTrim.start = clamp(start + delta, Math.max(0, end - 180), end - minimum);
+  else if (part === "out") clioTrim.end = clamp(end + delta, start + minimum, Math.min(duration, start + 180));
   else {
     clioTrim.start = clamp(start + delta, 0, duration - (end - start));
     clioTrim.end = clioTrim.start + end - start;
@@ -512,36 +737,49 @@ for (const part of ["in", "out", "selection"]) {
     const track = $("clio-trim-track").getBoundingClientRect();
     const delta = Math.round((event.clientX - trimDrag.x) * trimDrag.span / track.width);
     changeClioTrim(part, trimDrag.start, trimDrag.end, delta);
+    previewTrimBoundary(part, false);
   });
   handle.addEventListener("lostpointercapture", () => {
     trimDrag = null;
-    if (clioTrim) drawClioTrim();
+    if (clioTrim) {
+      drawClioTrim();
+      previewTrimBoundary(part);
+    }
   });
   handle.addEventListener("keydown", (event) => {
     if (!clioTrim || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
     event.preventDefault();
     const delta = (event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 5 : 1);
     changeClioTrim(part, clioTrim.start, clioTrim.end, delta);
+    previewTrimBoundary(part);
   });
 }
 $("clio-trim-position").addEventListener("input", (event) => {
   const { start, end } = clioTrim;
   changeClioTrim("selection", start, end, Number(event.target.value) - start);
+  previewTrimBoundary("selection");
 });
 
 $("clio-preview-range").addEventListener("click", () => {
   const { start, end } = clioTrim;
-  sourcePlayer(clioResult.video_id, "&start=" + start + "&end=" + end);
+  stopTrimScrubbing();
+  const videoId = clioResult.video_id;
+  if (clioPlayerBinding?.ready) {
+    clioPlayerBinding.player.loadVideoById({ videoId, startSeconds: start, endSeconds: end });
+  } else {
+    sourcePlayer(videoId, "&start=" + Math.floor(start) + "&end=" + Math.ceil(end) + "&autoplay=1");
+  }
 });
 $("clio-full-video").addEventListener("click", () => sourcePlayer(clioResult.video_id));
 
 $("clio-manual").addEventListener("submit", (event) => {
   event.preventDefault();
   clioAction(async () => {
-    const { start, end } = clioTrim;
-    await post("/api/clio/" + encodeURIComponent(clioJob) + "/clips", {
-      start_ms: start * 1000, end_ms: end * 1000, rank: Number($("clio-slot").value),
-    });
+    const { start, end, rank, revision } = clioTrim;
+    const start_ms = Math.round(start * 1000);
+    const end_ms = Math.round(end * 1000);
+    await post("/api/clio/" + encodeURIComponent(clioJob) + "/clips", { start_ms, end_ms, rank, revision });
+    trimRendered = { rank, start: start_ms, end: end_ms };
     clioView = null;
   });
 });
@@ -619,6 +857,7 @@ function showApprovalDrafts(channels, clips, job) {
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.value = channel.id;
+      checkbox.checked = clips.every((clip) => clip.suggestedChannels?.includes(channel.id));
       label.append(checkbox, duplicate ? channel.title + " (" + channel.id + ")" : channel.title);
       picker.append(label);
     }
@@ -659,7 +898,7 @@ function showApprovalDrafts(channels, clips, job) {
   }
   const count = clips.length + (clips.length === 1 ? " clip" : " clips");
   $("clio-youtube-confirm").textContent = youtube ? "Upload " + count + " to YouTube" : "Send " + count + " to Desktop";
-  $("clio-youtube-confirm").disabled = choose;
+  $("clio-youtube-confirm").disabled = choose && !selectedYoutubeChannels().length;
 }
 
 $("clio-review").addEventListener("submit", async (event) => {
@@ -670,10 +909,11 @@ $("clio-review").addEventListener("submit", async (event) => {
     return;
   }
   const job = clioJob;
+  const revisions = clioRevisions;
   startYoutubeDialog();
   if ($("clio-destination").value === "desktop") {
     const clips = clioResult.moments.filter(({ rank }) => approved.includes(rank))
-      .map((moment) => ({ rank: moment.rank, key: moment.rank, has_captions: Boolean(moment.captions) }));
+      .map((moment) => ({ rank: moment.rank, key: moment.rank, revision: revisions[moment.rank], has_captions: Boolean(moment.captions) }));
     showApprovalDrafts(null, clips, job);
     return;
   }
@@ -687,7 +927,7 @@ $("clio-review").addEventListener("submit", async (event) => {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load YouTube drafts.");
     if (youtubeDraft !== loading) return;
-    const clips = data.clips.filter((item) => approved.includes(item.rank)).map((item) => ({ ...item, key: item.rank }));
+    const clips = data.clips.filter((item) => approved.includes(item.rank)).map((item) => ({ ...item, key: item.rank, revision: revisions[item.rank], suggestedChannels: data.suggested_channels }));
     showApprovalDrafts(data.channels || [data.channel], clips, job);
   } catch (error) {
     if (youtubeDraft !== loading) return;
@@ -796,6 +1036,7 @@ let weeklyClipTimer;
 let weeklyClipRequest = 0;
 let weeklyChannels = [];
 let weeklyClips = [];
+let deliveryChannel = sessionStorage.getItem("clio-delivery-channel");
 const weeklySelection = new Set();
 const weeklyCaptions = new Map();
 const weeklyLimit = 30;
@@ -843,19 +1084,40 @@ function weeklyClipCard(clip) {
   const captionLabel = document.createElement("label");
   captionLabel.append(clip.has_captions ? "Captions" : "Captions unavailable", captions);
   card.append(legend, video, label, captionLabel);
+  if (clip.editable) {
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "clio-adjust-trim";
+    edit.textContent = "Adjust trim";
+    edit.setAttribute("aria-label", "Adjust trim for clip " + clip.rank + " from " + clip.sourceTitle);
+    edit.addEventListener("click", async () => {
+      if (clioPending || batchSubmitting) return;
+      setClioJob(clip.jobId);
+      clioRequestedTrim = clip.rank;
+      clioTrimFromQueue = true;
+      location.hash = "clio";
+      navigate();
+      await updateClio();
+      $("clio-player").scrollIntoView({ block: "start" });
+    });
+    card.append(edit);
+  }
   return card;
 }
 
-function renderWeeklyClips(sources) {
+function renderWeeklyClips(sources, budget) {
   const groups = sources.filter((source) => source.clips.length);
   weeklyClips = groups.flatMap((source) => source.clips.map((clip) => ({
     ...clip, key: source.job_id + "-" + clip.rank, jobId: source.job_id, sourceTitle: source.title,
+    suggestedChannels: source.suggested_channels || [],
   })));
   const list = $("clio-batch-clips");
-  const signature = JSON.stringify(weeklyClips.map(({ key, revision }) => [key, revision]));
+  const signature = JSON.stringify([
+    weeklyClips.map(({ key, revision, editable }) => [key, revision, editable]), weeklyChannels,
+  ]);
   if (list.dataset.snapshot !== signature) {
     const revisions = new Map(weeklyClips.map(({ key, revision }) => [key, revision]));
-    for (const [key, revision] of JSON.parse(list.dataset.snapshot || "[]")) {
+    for (const [key, revision] of JSON.parse(list.dataset.snapshot || "[[]]")[0]) {
       if (revisions.get(key) !== revision) {
         weeklySelection.delete(key);
         weeklyCaptions.delete(key);
@@ -871,10 +1133,12 @@ function renderWeeklyClips(sources) {
       link.target = "_blank";
       link.rel = "noopener";
       link.textContent = source.title;
-      heading.append(link);
+      heading.append(["sports", "remix"].includes(source.kind) ? source.title : link);
       const details = document.createElement("p");
       details.textContent = source.channel_title + " · Expires " +
         new Date((source.ready_at + 86400) * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+      const destinations = weeklyChannels.filter(({ id }) => source.suggested_channels?.includes(id));
+      if (destinations.length) details.textContent += " · For " + destinations.map(({ title }) => title).join(", ");
       const grid = document.createElement("div");
       grid.className = "clio-clip-grid";
       grid.append(...weeklyClips.filter((clip) => clip.jobId === source.job_id).map(weeklyClipCard));
@@ -886,17 +1150,69 @@ function renderWeeklyClips(sources) {
   $("clio-batch-caption-help").hidden = !weeklyClips.length;
   updateBatchControls();
 
-  const uploads = sources.flatMap((source) => source.uploads);
+  const uploads = sources.flatMap((source) => source.uploads.map((item) => ({ ...item, jobId: source.job_id })));
   const exports = sources.flatMap((source) => (source.exports || []).map((item) => ({ ...item, title: source.title })));
-  const activity = $("clio-batch-results");
-  $("clio-batch-activity").hidden = !(uploads.length || exports.length);
-  const activitySignature = JSON.stringify([uploads, exports, weeklyChannels]);
-  if (activity.dataset.snapshot !== activitySignature) {
-    activity.dataset.snapshot = activitySignature;
-    activity.replaceChildren(...uploads.map((item) => {
+  renderRecentDeliveries(uploads, exports, budget);
+  return uploads.some((item) => ["queued", "uploading"].includes(item.state)) ||
+    exports.some((item) => ["exporting", "ready"].includes(item.state));
+}
+
+function uploadBudgetTime(timestamp) {
+  return new Date(timestamp * 1000).toLocaleString([], {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+  });
+}
+
+function renderRecentDeliveries(uploads, exports, budget) {
+  const project = budget?.project;
+  const projectText = $("clio-project-budget");
+  projectText.hidden = !project;
+  if (project) {
+    projectText.textContent = "Shared YouTube API budget · " + project.used + " / " + project.limit +
+      " requests tracked by Clio · " + project.remaining + " remaining · Resets " + uploadBudgetTime(project.reset_at);
+  }
+  const channels = new Map(weeklyChannels.map(({ id, title }) => [id, title]));
+  for (const { channel_id } of uploads) {
+    const id = channel_id || "unknown";
+    if (!channels.has(id)) channels.set(id, channel_id || "Unknown YouTube channel");
+  }
+  if (exports.length) channels.set("desktop", "MacBook Desktop");
+  $("clio-batch-activity").hidden = !channels.size;
+  if (!channels.has(deliveryChannel)) deliveryChannel = channels.keys().next().value;
+  const tabs = $("clio-delivery-channels");
+  const tabSignature = JSON.stringify([...channels]);
+  if (tabs.dataset.snapshot !== tabSignature) {
+    tabs.dataset.snapshot = tabSignature;
+    tabs.replaceChildren(...[...channels].map(([id, title]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.value = id;
+      button.textContent = title;
+      return button;
+    }));
+  }
+
+  function showChannel() {
+    for (const button of tabs.children) button.setAttribute("aria-pressed", button.value === deliveryChannel);
+    const channelUploads = uploads.filter((item) => (item.channel_id || "unknown") === deliveryChannel);
+    const desktopExports = deliveryChannel === "desktop" ? exports : [];
+    const channel = budget?.channels[deliveryChannel];
+    const channelText = $("clio-channel-budget");
+    channelText.hidden = !channel;
+    if (channel) {
+      channelText.textContent = channel.used + " / " + channel.limit + " Clio uploads in the past 24 hours · " +
+        channel.remaining + " channel slots · " + channel.queued + " queued" +
+        (channel.next_slot_at ? " · Next channel slot " + uploadBudgetTime(channel.next_slot_at) : "");
+    }
+    const activity = $("clio-batch-results");
+    const signature = JSON.stringify([deliveryChannel, channelUploads, desktopExports,
+      project?.remaining, project?.reset_at, channel?.next_slot_at]);
+    if (activity.dataset.snapshot === signature) return;
+    activity.dataset.snapshot = signature;
+    $("clio-delivery-empty").hidden = Boolean(channelUploads.length || desktopExports.length);
+    activity.replaceChildren(...channelUploads.map((item) => {
       const row = document.createElement("li");
-      const channel = weeklyChannels.find(({ id }) => id === item.channel_id);
-      row.textContent = (item.title || "Clip " + item.rank) + " · " + (channel ? channel.title + " · " : "");
+      row.textContent = (item.title || "Clip " + item.rank) + " · ";
       if (item.state === "uploaded" && /^[A-Za-z0-9_-]{11}$/.test(item.video_id || "")) {
         const link = document.createElement("a");
         link.href = "https://studio.youtube.com/video/" + item.video_id + "/edit";
@@ -905,11 +1221,36 @@ function renderWeeklyClips(sources) {
         link.rel = "noopener";
         row.append(link);
       } else {
-        const labels = { queued: "Queued", uploading: "Preparing or uploading", failed: "Upload failed" };
-        row.append(labels[item.state] + (item.message ? " · " + item.message : ""));
+        const labels = { queued: "Queued", uploading: "Preparing or uploading", failed: "Upload failed", cancelled: "Cancelled" };
+        const budgetWait = Math.max(project?.remaining === 0 ? project.reset_at : 0, channel?.next_slot_at || 0);
+        const message = item.state === "queued" && budgetWait > (item.retry_at || 0)
+          ? "New uploads eligible after " + uploadBudgetTime(budgetWait) + "." : item.state === "cancelled" ? "" : item.message;
+        row.append(labels[item.state] + (message ? " · " + message : ""));
+        if (item.cancellable) {
+          const cancel = document.createElement("button");
+          cancel.type = "button";
+          cancel.className = "clio-cancel-upload";
+          cancel.textContent = "Cancel upload";
+          cancel.setAttribute("aria-label", "Cancel " + (item.title || "clip " + item.rank));
+          cancel.addEventListener("click", async () => {
+            cancel.disabled = true;
+            try {
+              await post("/api/clio/" + encodeURIComponent(item.jobId) + "/cancel-upload",
+                { rank: item.rank, channel_id: item.channel_id });
+              notify("Queued upload cancelled.");
+              updateClioUploads();
+            } catch (error) {
+              notify(error.message);
+              cancel.disabled = false;
+            } finally {
+              updateWeeklyClips();
+            }
+          });
+          row.append(cancel);
+        }
       }
       return row;
-    }), ...exports.map((item) => {
+    }), ...desktopExports.map((item) => {
       const row = document.createElement("li");
       const labels = { exporting: "Preparing for Desktop", ready: "Waiting for your MacBook",
         delivered: "Saved to Desktop", expired: "Desktop delivery expired", export_failed: "Desktop delivery failed" };
@@ -918,8 +1259,13 @@ function renderWeeklyClips(sources) {
       return row;
     }));
   }
-  return uploads.some((item) => ["queued", "uploading"].includes(item.state)) ||
-    exports.some((item) => ["exporting", "ready"].includes(item.state));
+  tabs.onclick = (event) => {
+    if (!channels.has(event.target.value)) return;
+    deliveryChannel = event.target.value;
+    sessionStorage.setItem("clio-delivery-channel", deliveryChannel);
+    showChannel();
+  };
+  showChannel();
 }
 
 async function updateWeeklyClips() {
@@ -934,7 +1280,7 @@ async function updateWeeklyClips() {
     if (request !== weeklyClipRequest) return;
     if (!response.ok) throw new Error(data.error || "Could not load the clip queue.");
     weeklyChannels = data.channels || (data.channel ? [data.channel] : []);
-    if (renderWeeklyClips(data.sources)) delay = 5000;
+    if (renderWeeklyClips(data.sources, data.upload_budget)) delay = 5000;
     const availability = weeklyClips.length
       ? weeklyClips.length + (weeklyClips.length === 1 ? " clip available" : " clips available")
       : "No clips are awaiting approval.";
@@ -1055,7 +1401,165 @@ $("clio-weekly-scan").addEventListener("click", async () => {
   }
 });
 
+let dailyFeedTimer;
+let dailyFeedRequest = 0;
+let dailyFeedChannel = sessionStorage.getItem("clio-feed-channel");
+
+function renderDailyFeeds(channels) {
+  const tabs = $("clio-feed-channels");
+  const status = $("clio-feed-status");
+  const list = $("clio-feed-videos");
+  const channel = channels.find(({ id }) => id === dailyFeedChannel) || channels[0];
+  dailyFeedChannel = channel?.id;
+  const tabSignature = JSON.stringify(channels.map(({ id, title }) => [id, title]));
+  if (tabs.dataset.snapshot !== tabSignature) {
+    tabs.dataset.snapshot = tabSignature;
+    tabs.replaceChildren(...channels.map(({ id, title }) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.value = id;
+      button.textContent = title;
+      return button;
+    }));
+  }
+  for (const button of tabs.children) button.setAttribute("aria-pressed", button.value === dailyFeedChannel);
+  tabs.onclick = (event) => {
+    if (!channels.some(({ id }) => id === event.target.value)) return;
+    dailyFeedChannel = event.target.value;
+    sessionStorage.setItem("clio-feed-channel", dailyFeedChannel);
+    renderDailyFeeds(channels);
+  };
+
+  const videos = channel?.videos || [];
+  status.textContent = !channel ? "No channel feeds are configured." : [
+    channel.topic,
+    channel.generated_at ? "Updated " + uploadBudgetTime(channel.generated_at) : "Waiting for the first scan",
+    channel.generated_at && !videos.length ? "No matching sources in this edition" : "",
+    channel.connected ? "" : "Connect this channel to upload to it",
+    channel.error,
+  ].filter(Boolean).join(" · ");
+  const signature = JSON.stringify([channel?.id, channel?.edition, videos]);
+  if (list.dataset.snapshot === signature) return;
+  list.dataset.snapshot = signature;
+  list.replaceChildren(...videos.map((video) => {
+    const card = document.createElement("li");
+    const thumbnail = document.createElement("img");
+    thumbnail.src = "https://i.ytimg.com/vi/" + encodeURIComponent(video.video_id) + "/mqdefault.jpg";
+    thumbnail.alt = "";
+    thumbnail.loading = "lazy";
+    thumbnail.width = 320;
+    thumbnail.height = 180;
+    const title = document.createElement("h3");
+    title.textContent = video.title;
+    const details = document.createElement("p");
+    const counts = new Intl.NumberFormat(undefined, { notation: "compact" });
+    details.textContent = [video.channel_title, video.source_type === "stream_replay" ? "Stream replay" : "Video",
+      clipTime(video.duration_seconds * 1000), counts.format(video.view_count) + " views",
+      counts.format(video.like_count) + " likes", new Date(video.published_at).toLocaleDateString()].join(" · ");
+    const open = document.createElement("button");
+    open.type = "button";
+    open.textContent = "Preview source";
+    open.addEventListener("click", async () => {
+      if (clioPending) return;
+      open.disabled = true;
+      try {
+        const data = await post("/api/clio/feeds/select",
+          { channel_id: channel.id, video_id: video.video_id, edition: channel.edition });
+        setClioJob(data.job_id);
+        $("clio-notice").textContent = "";
+        location.hash = "clio";
+        navigate();
+        await updateClio();
+        $("clio-preview").scrollIntoView({ block: "start" });
+      } catch (error) {
+        notify(error.message);
+        updateDailyFeeds();
+      } finally {
+        open.disabled = false;
+      }
+    });
+    card.append(thumbnail, title, details, open);
+    return card;
+  }));
+}
+
+async function updateDailyFeeds() {
+  clearTimeout(dailyFeedTimer);
+  const request = ++dailyFeedRequest;
+  if ($("clio").hidden || $("clio-feeds-panel").hidden || document.hidden) return;
+  try {
+    const response = await fetch("/api/clio/feeds", { signal: AbortSignal.timeout(7000) });
+    const data = await response.json();
+    if (request !== dailyFeedRequest) return;
+    if (!response.ok) throw new Error(data.error || "Could not load the channel feeds.");
+    renderDailyFeeds(data.channels);
+  } catch (error) {
+    if (request === dailyFeedRequest) $("clio-feed-status").textContent = error.message;
+  } finally {
+    if (request === dailyFeedRequest) dailyFeedTimer = setTimeout(updateDailyFeeds, 30000);
+  }
+}
+
+const geminiNotificationButton = $("clio-gemini-enable-notifications");
+const supportsGeminiNotifications = window.isSecureContext && "Notification" in window;
+geminiNotificationButton.hidden = !supportsGeminiNotifications || Notification.permission !== "default";
+geminiNotificationButton.addEventListener("click", async () => {
+  const permission = await Notification.requestPermission();
+  geminiNotificationButton.hidden = permission !== "default";
+  if (permission === "granted") notify("Browser notifications enabled for Clio.");
+});
+
+let geminiNoticeLoading = false;
+async function updateGeminiNotices() {
+  if (geminiNoticeLoading) return;
+  geminiNoticeLoading = true;
+  try {
+    const response = await fetch("/api/clio/gemini-notices", { signal: AbortSignal.timeout(7000) });
+    if (!response.ok) return;
+    const { notices } = await response.json();
+    const list = $("clio-gemini-alerts-list");
+    const signature = JSON.stringify(notices);
+    if (list.dataset.snapshot !== signature) {
+      list.dataset.snapshot = signature;
+      list.replaceChildren(...notices.map(({ title, stage, failed_at, reason }) => {
+        const item = document.createElement("li");
+        const activity = stage === "selection" ? "Clip selection" : "Clip comparison";
+        item.textContent = title + " · " + activity + " · " + uploadBudgetTime(failed_at) + " · " + reason;
+        return item;
+      }));
+      $("clio-gemini-alerts-label").textContent = "Gemini alerts" + (notices.length ? " (" + notices.length + ")" : "");
+      $("clio-gemini-alerts-empty").hidden = Boolean(notices.length);
+      list.hidden = !notices.length;
+    }
+    const latest = notices[0];
+    const previous = Number(localStorage.getItem("clio-last-gemini-notice") || 0);
+    if (latest && latest.failed_at > previous) {
+      localStorage.setItem("clio-last-gemini-notice", String(latest.failed_at));
+      const message = "Gemini " + (latest.stage === "selection" ? "clip selection" : "clip comparison") +
+        " failed for " + latest.title;
+      notify(message);
+      if (supportsGeminiNotifications && Notification.permission === "granted") {
+        try {
+          new Notification(message, { body: latest.reason, tag: "clio-gemini-" + latest.job_id });
+        } catch {
+          // Browsers that restrict page notifications can still show the dashboard alert.
+        }
+      }
+    }
+  } catch {
+    // Keep the last alerts visible until the next refresh.
+  } finally {
+    geminiNoticeLoading = false;
+  }
+}
+updateGeminiNotices();
+setInterval(updateGeminiNotices, 15000);
+
 function refreshClioView() {
+  if ($("clio").hidden || $("clio-search-panel").hidden || document.hidden) {
+    stopTrimScrubbing();
+    if (clioPlayerBinding?.ready) clioPlayerBinding.player.pauseVideo();
+  }
   if ($("clio").hidden || $("clio-weekly-panel").hidden || document.hidden) {
     $("clio-batch-clips").querySelectorAll("video").forEach((video) => video.pause());
   }
@@ -1063,6 +1567,7 @@ function refreshClioView() {
   updateClioUploads();
   updateWeeklyQueue();
   updateWeeklyClips();
+  updateDailyFeeds();
 }
 refreshClioView();
 window.addEventListener("hashchange", refreshClioView);
@@ -1216,3 +1721,183 @@ $("clear-chat").disabled = true;
 renderChat();
 refresh();
 setInterval(() => { if (!document.hidden) refresh(); }, 8000);
+
+let analyticsChannels = [];
+let analyticsLoading = false;
+let analyticsSort = "recent";
+const analyticsPageSize = 10;
+let analyticsPage = 0;
+let analyticsChannelId = "";
+const analyticsChannel = $("clio-analytics-channel");
+const analyticsNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+const formatAnalytics = (value, unit = "") => Number.isFinite(value) ? analyticsNumber.format(value) + unit : "—";
+const analyticsWatchTime = minutes => minutes >= 60 ? formatAnalytics(minutes / 60, " hr") : formatAnalytics(minutes, " min");
+const analyticsNet = row => Number.isFinite(row.subscribersGained) && Number.isFinite(row.subscribersLost)
+  ? row.subscribersGained - row.subscribersLost : null;
+const earnKey = channelId => "clio-earn:" + channelId;
+
+function savedEarnCounts(channelId) {
+  try {
+    return JSON.parse(localStorage.getItem(earnKey(channelId))) || {};
+  } catch {
+    return {};
+  }
+}
+
+function renderMonetization(channel) {
+  const saved = savedEarnCounts(channel.id);
+  const goals = [
+    ["memory", "Subscribers", channel.public?.subscribers, 1000, ""],
+    ["clock", "Qualified public watch hours", saved.hours, 4000, "Last 12 months"],
+    ["video", "Qualified Shorts views", saved.views, 10000000, "Last 90 days"],
+  ];
+  $("clio-earn-link").href = "https://studio.youtube.com/channel/" + encodeURIComponent(channel.id) + "/monetization";
+  $("clio-monetization-progress").innerHTML = goals.map(([iconKey, label, current, goal, period]) => {
+    const remaining = Number.isFinite(current) ? formatAnalytics(Math.max(0, goal - current)) + " to go" : "Enter count from Studio Earn";
+    return metric(iconKey, label, formatAnalytics(current) + " / " + formatAnalytics(goal),
+      [remaining, period].filter(Boolean).join(" · "), progress(current, goal, label));
+  }).join("");
+  if (analyticsChannelId !== channel.id) {
+    analyticsChannelId = channel.id;
+    $("clio-earn-hours").value = saved.hours ?? "";
+    $("clio-earn-views").value = saved.views ?? "";
+  }
+  $("clio-earn-status").textContent = saved.updated ? "Studio counts entered " + new Date(saved.updated).toLocaleString() + "." : "";
+}
+
+function analyticsRow(label, values) {
+  return '<tr><th scope="row">' + label + "</th>" + values.map(value => "<td>" + escape(value) + "</td>").join("") + "</tr>";
+}
+
+function renderClioAnalytics() {
+  const channel = analyticsChannels.find(item => item.id === analyticsChannel.value);
+  for (const id of ["clio-analytics-content", "clio-monetization", "clio-analytics-uploads"]) $(id).hidden = !channel;
+  if (!channel) return;
+  const totals = channel.public || {};
+  $("clio-analytics-public-status").textContent =
+    (totals.updated_at ? "Updated " + new Date(totals.updated_at * 1000).toLocaleString() + "." : "");
+  $("clio-analytics-public").innerHTML =
+    metric("video", "Lifetime views", formatAnalytics(totals.views), "") +
+    metric("memory", "Subscribers", formatAnalytics(totals.subscribers), "");
+
+  const report = channel.reports || {};
+  const summary = report.summary || {};
+  const period = report.end_date ? report.start_date + " to " + report.end_date + " (Pacific time)." : "";
+  $("clio-analytics-report-status").textContent = [period, report.error].filter(Boolean).join(" ") || "Waiting for YouTube report data.";
+  $("clio-analytics-report").innerHTML = [
+    ["video", "Views", formatAnalytics(summary.views)],
+    ["video", "Engaged views", formatAnalytics(summary.engagedViews)],
+    ["bolt", "Likes", formatAnalytics(summary.likes)],
+    ["clock", "Watch time", analyticsWatchTime(summary.estimatedMinutesWatched)],
+    ["clock", "Average view duration", formatAnalytics(summary.averageViewDuration, " s")],
+    ["video", "Average percentage viewed", formatAnalytics(summary.averageViewPercentage, "%")],
+    ["memory", "Net subscribers", formatAnalytics(analyticsNet(summary))],
+  ].map(([key, label, value]) => metric(key, label, value, "")).join("");
+  const days = report.daily || [];
+  $("clio-analytics-daily").hidden = !days.length;
+  $("clio-analytics-days").innerHTML = days.slice().reverse().map(day => analyticsRow(escape(day.day), [
+    formatAnalytics(day.views), formatAnalytics(day.engagedViews), formatAnalytics(day.likes),
+    analyticsWatchTime(day.estimatedMinutesWatched), formatAnalytics(analyticsNet(day)),
+  ])).join("");
+
+  const videos = (channel.videos || []).slice();
+  if (analyticsSort !== "recent") {
+    const direction = analyticsSort === "ascending" ? 1 : -1;
+    videos.sort((a, b) => {
+      const aViews = a.public?.views;
+      const bViews = b.public?.views;
+      if (!Number.isFinite(aViews) || !Number.isFinite(bViews)) {
+        return Number(Number.isFinite(bViews)) - Number(Number.isFinite(aViews));
+      }
+      return direction * (aViews - bViews);
+    });
+  }
+  const viewHeading = $("clio-analytics-view-heading");
+  if (analyticsSort === "recent") viewHeading.removeAttribute("aria-sort");
+  else viewHeading.setAttribute("aria-sort", analyticsSort);
+  const pageCount = Math.ceil(videos.length / analyticsPageSize);
+  analyticsPage = Math.min(analyticsPage, Math.max(0, pageCount - 1));
+  const pageStart = analyticsPage * analyticsPageSize;
+  const pageEnd = Math.min(pageStart + analyticsPageSize, videos.length);
+  $("clio-analytics-video-status").textContent = [channel.library_error, report.video_error,
+    !videos.length && !channel.library_error ? "No uploads for this channel." : ""].filter(Boolean).join(" ");
+  $("clio-analytics-sort").hidden = !videos.length;
+  $("clio-analytics-pagination").hidden = !videos.length;
+  $("clio-analytics-previous").disabled = analyticsPage === 0;
+  $("clio-analytics-next").disabled = analyticsPage + 1 >= pageCount;
+  $("clio-analytics-page").textContent = videos.length
+    ? `${pageStart + 1}–${pageEnd} of ${formatAnalytics(videos.length)} uploads` : "";
+  $("clio-analytics-video-table").hidden = !videos.length;
+  $("clio-analytics-videos").innerHTML = videos.slice(pageStart, pageEnd).map(video => {
+    const activity = video.reports || {};
+    const link = '<a href="https://www.youtube.com/watch?v=' + encodeURIComponent(video.id) +
+      '" target="_blank" rel="noopener noreferrer">' + escape(video.title) + "</a>";
+    return analyticsRow(link, [
+      formatAnalytics(video.public?.views), formatAnalytics(video.public?.likes), formatAnalytics(activity.views),
+      formatAnalytics(activity.engagedViews), analyticsWatchTime(activity.estimatedMinutesWatched),
+    ]);
+  }).join("");
+  renderMonetization(channel);
+}
+
+async function updateClioAnalytics() {
+  if (analyticsLoading || $("clio").hidden || $("clio-analytics-panel").hidden || document.hidden) return;
+  analyticsLoading = true;
+  try {
+    const response = await fetch("/api/clio/analytics", { signal: AbortSignal.timeout(7000) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not load Clio analytics.");
+    const selection = analyticsChannel.value;
+    analyticsChannels = data.channels;
+    const nextOptions = analyticsChannels.map(channel => new Option(channel.title, channel.id));
+    if (Array.from(analyticsChannel.options).some((option, i) =>
+      option.value !== nextOptions[i]?.value || option.text !== nextOptions[i]?.text) ||
+        analyticsChannel.options.length !== nextOptions.length) {
+      analyticsChannel.replaceChildren(...nextOptions);
+      if (analyticsChannels.some(channel => channel.id === selection)) analyticsChannel.value = selection;
+    }
+    if (analyticsChannel.value !== selection) analyticsPage = 0;
+    analyticsChannel.disabled = !analyticsChannels.length;
+    $("clio-analytics-status").textContent = analyticsChannels.length ? "" : "Waiting for analytics from connected channels.";
+    renderClioAnalytics();
+  } catch (error) {
+    $("clio-analytics-status").textContent = error.message;
+  } finally {
+    analyticsLoading = false;
+  }
+}
+
+analyticsChannel.addEventListener("change", () => {
+  analyticsPage = 0;
+  renderClioAnalytics();
+});
+$("clio-analytics-previous").addEventListener("click", () => { analyticsPage--; renderClioAnalytics(); });
+$("clio-analytics-next").addEventListener("click", () => { analyticsPage++; renderClioAnalytics(); });
+for (const button of document.querySelectorAll("[data-view-sort]")) {
+  button.addEventListener("click", () => {
+    analyticsSort = button.dataset.viewSort;
+    analyticsPage = 0;
+    for (const option of $("clio-analytics-sort").querySelectorAll("button")) {
+      option.setAttribute("aria-pressed", String(option === button));
+    }
+    renderClioAnalytics();
+  });
+}
+$("clio-earn-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const channel = analyticsChannels.find(item => item.id === analyticsChannel.value);
+  if (!channel) return;
+  const hours = $("clio-earn-hours").valueAsNumber;
+  const views = $("clio-earn-views").valueAsNumber;
+  try {
+    localStorage.setItem(earnKey(channel.id), JSON.stringify({ hours, views, updated: Date.now() }));
+    renderMonetization(channel);
+  } catch {
+    $("clio-earn-status").textContent = "This browser could not save the counts.";
+  }
+});
+window.addEventListener("hashchange", updateClioAnalytics);
+document.addEventListener("visibilitychange", updateClioAnalytics);
+$("refresh").addEventListener("click", updateClioAnalytics);
+updateClioAnalytics();
+setInterval(updateClioAnalytics, 60000);

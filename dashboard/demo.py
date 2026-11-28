@@ -1,5 +1,6 @@
 """Example dashboard data and simulated actions for the local learning preview."""
 import time
+from collect import PROJECT_LINKS
 
 GIB = 1024 ** 3
 MIB = 1024 ** 2
@@ -19,6 +20,7 @@ class Demo:
         disk = [
             dict(label="System SSD", mount="/", used=24 * GIB, total=442 * GIB, free=397 * GIB),
             dict(label="Media drive", mount="/mnt/media", used=127 * GIB, total=458 * GIB, free=308 * GIB),
+            dict(label="Passport photo drive", mount="/mnt/passport", used=91 * GIB, total=1863 * GIB, free=1772 * GIB),
         ]
         services = []
         for key, name, description, runtime, cpu, memory, paths, components in (
@@ -32,6 +34,11 @@ class Demo:
              [("Music library", 12.6), ("Database & cache", 0.19)], ["navidrome"]),
             ("project-clio", "Project Clio", "YouTube highlights & clips", "Docker Compose", 0.3, 224,
              [("Clips & project data", 0.29)], ["project-clio-clio-1"]),
+            ("rental-tracker", "Hestia", "Properties, businesses & reports", "Docker Compose", 0.8, 178,
+             [("Documents & private files", 0.01), ("PostgreSQL", 0.08)],
+             ["rental-tracker-web-1", "rental-tracker-worker-1", "rental-tracker-db-1", "rental-tracker-tunnel-1"]),
+            ("auto-apply-homelab", "Kairos", "Job applications & resume workspace", "Docker Compose", 0.6, 200,
+             [("Applications, resumes & browser data", 0.21)], ["auto-apply"]),
             ("mneme", "Mneme", "Flashcards & study tools", "K3s", 1.1, 48,
              [("SQLite & saved media", 2.34), ("Temporary imports", 0)], ["home-study / app"]),
         ):
@@ -41,7 +48,17 @@ class Demo:
                                  state=state, controls=True,
                                  volumes=[{"label": label, "bytes": int(size * GIB)} for label, size in paths],
                                  components=[dict(name=c, health=state.lower(), cpu=None, memory=None)
-                                             for c in components]))
+                                             for c in components], href=PROJECT_LINKS.get(key)))
+        services.extend([
+            dict(id="mount-olympus", name="Mount Olympus", description="Dashboard & shared Litai runtime",
+                 runtime="systemd user service", state="Running", controls=False, controls_note="Managed on Ubuntu",
+                 cpu=1.2, memory=65 * MIB, components=[dict(name="homelab-dashboard", health="running", cpu=1.2, memory=65 * MIB)],
+                 volumes=[dict(label="Dashboard code & assets", bytes=MIB)]),
+            dict(id="litai", name="Litai", description="Personal briefing, calendar & commute",
+                 runtime="Mount Olympus module", state="Running", controls=False, controls_note="Managed with Mount Olympus",
+                 shared_with="Mount Olympus", cpu=None, memory=None, components=[], href="#litai",
+                 volumes=[dict(label="Briefings, cache & encrypted connections", bytes=MIB)]),
+        ])
         worker = dict(state="Online" if self.online else "Unreachable", model="qwen3.8:27b",
                       power_on=not self.online, power_off=self.online, chat=True,
                       installed_bytes=18 * 1000 ** 3 if self.online else None,

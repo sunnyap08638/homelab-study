@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Import · Mneme</title>
+  <link rel="stylesheet" href="/study.css">
+  <script defer src="/common.js"></script>
+  <script defer src="/upload.js"></script>
+  <script defer src="/import.js"></script>
+</head>
+<body>
+  <header class="home-header">
+    <a class="brand" href="/"><span aria-hidden="true">μ</span>Mneme</a>
+    <nav aria-label="Workspace">
+      <a href="/">Decks</a>
+      <a href="/import" aria-current="page">Import</a>
+      <a href="/notes">Notes</a>
+      <a href="/generate">Generate</a>
+    </nav>
+  </header>
+  <main class="workspace">
+    <div class="page-hero">
+      <p class="label">Decks</p>
+      <h1>Import an Anki deck</h1>
+      <p>Upload a package or tab-separated export and study it from your library.</p>
+    </div>
+    <section id="import">
+      <h2>Deck file</h2>
+      <p id="status" class="notice" role="status"></p>
+      <form id="import-deck">
+        <label for="deck-file">Anki package or tab-separated export</label>
+        <input id="deck-file" type="file" name="file" accept=".apkg,.tsv,.txt" aria-describedby="deck-file-limit" required>
+        <p id="deck-file-limit"></p>
+        <label for="deck-name">Deck name (optional)</label>
+        <input id="deck-name" name="name" maxlength="100" placeholder="Defaults to the file name">
+        <button>Upload deck</button>
+        <button type="button" class="cancel-upload" hidden>Cancel upload</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

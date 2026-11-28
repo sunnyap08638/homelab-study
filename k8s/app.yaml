@@ -126,4 +126,4 @@ spec:
             sizeLimit: 200Gi
         - name: dependencies
           emptyDir:
-            sizeLimit: 32Mi
+            sizeLimit: 64Mi

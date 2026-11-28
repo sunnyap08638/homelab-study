@@ -10,7 +10,9 @@
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/dashboard.css">
+  <link rel="stylesheet" href="/litai.css">
   <script defer src="/dashboard.js"></script>
+  <script defer src="/litai.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -22,6 +24,9 @@
       <a href="#workloads" data-view="workloads"><span data-icon="layers"></span>Workloads</a>
       <a href="#storage" data-view="storage"><span data-icon="disk"></span>Storage</a>
       <a href="#worker" data-view="worker"><span data-icon="bolt"></span>GPU Worker</a>
+      <a href="#litai" data-view="litai"><span data-icon="clock"></span>Litai</a>
+      <a href="/hestia" target="_blank" rel="noopener noreferrer"><span data-icon="layers"></span>Hestia</a>
+      <a href="#kairos" data-view="kairos"><span data-icon="briefcase"></span>Kairos</a>
       <a href="#clio" data-view="clio"><span data-icon="video"></span>Clio</a>
     </nav>
     <div class="nav-label learn-label">RESOURCES</div>
@@ -48,8 +53,12 @@
           <div class="host-tag"><span data-icon="server"></span><strong id="host-tag">homeserver</strong><small>UBUNTU HOST</small></div>
         </div>
         <div id="metrics" class="metrics" aria-label="Host resource usage"></div>
+        <section class="panel" aria-label="Project workspaces">
+          <div class="panel-head"><div><h2>Your projects</h2><p>Open a workspace and check its current state.</p></div></div>
+          <div id="project-shortcuts" class="panel-body project-shortcuts"><p class="subtext">Waiting for project status.</p></div>
+        </section>
         <section class="panel workload-panel">
-          <div class="panel-head"><div><h2>Workloads</h2><p>Resource usage and controls for your apps.</p></div><a href="#workloads" class="text-link">View processes <span aria-hidden="true">↗</span></a></div>
+          <div class="panel-head"><div><h2>Workloads</h2><p>CPU is each app's share of the server's total compute capacity.</p></div><a href="#workloads" class="text-link">View processes <span aria-hidden="true">↗</span></a></div>
           <div id="overview-services" class="table-scroll"></div>
         </section>
         <div class="bottom-grid overview-panels">
@@ -60,8 +69,8 @@
       </section>
       <section class="view" id="workloads" hidden>
         <div class="page-heading"><div><div class="eyebrow"><i></i> RUNTIME</div><h1>Workloads & processes</h1><p>Manage apps and see what is running on Ubuntu.</p></div></div>
-        <section class="panel"><div class="panel-head"><div><h2>Managed workloads</h2><p>Click a workload name for container metrics and storage.</p></div></div><div id="all-services" class="table-scroll"></div></section>
-        <section class="panel"><div class="panel-head"><div><h2>Top Linux processes</h2><p>Sorted by lifetime average CPU. RAM is resident memory. These rows are read-only.</p></div></div><div id="processes" class="table-scroll"></div></section>
+        <section class="panel"><div class="panel-head"><div><h2>Managed workloads</h2><p>CPU uses a 0–100% scale for the whole server. Expand an app for its core equivalent and storage.</p></div></div><div id="all-services" class="table-scroll"></div></section>
+        <section class="panel"><div class="panel-head"><div><h2>Top Linux processes</h2><p>CPU is the lifetime average share of the whole server. RAM is resident memory. These rows are read-only.</p></div></div><div id="processes" class="table-scroll"></div></section>
       </section>
       <section class="view" id="storage" hidden>
         <div class="page-heading"><div><div class="eyebrow"><i></i> CAPACITY</div><h1>Storage</h1><p>Drive capacity and the files attributed to each app.</p></div></div>
@@ -91,8 +100,20 @@
           <p>Find YouTube highlights, trim clips, and review them before uploading.</p></div></div>
         <nav class="clio-tabs" aria-label="Project Clio">
           <a href="#clio" id="clio-search-tab">Find clips</a>
+          <a href="#clio-feeds" id="clio-feeds-tab">Daily feeds</a>
           <a href="#clio-queue" id="clio-weekly-tab">Clip queue</a>
+          <a href="#clio-analytics" id="clio-analytics-tab">Analytics</a>
+          <a href="#clio-agent" id="clio-agent-tab">Upload Agent</a>
         </nav>
+        <details id="clio-gemini-alerts" class="clio-gemini-alerts">
+          <summary id="clio-gemini-alerts-label">Gemini alerts</summary>
+          <button id="clio-gemini-enable-notifications" type="button" hidden>Enable browser notifications</button>
+          <p id="clio-gemini-alerts-empty">No Gemini failures in the past seven days.</p>
+          <ul id="clio-gemini-alerts-list" hidden></ul>
+        </details>
+        <section id="clio-agent-panel" class="panel" hidden>
+          <iframe id="clio-agent-frame" class="clio-agent-frame" title="Clio upload agent" data-src="/clio/upload-agent"></iframe>
+        </section>
         <div id="clio-search-panel">
         <section class="panel"><div class="panel-head"><div><h2>Find clips</h2><p>Enter a topic or paste a YouTube video link.</p></div></div>
           <div class="panel-body prose">
@@ -120,8 +141,8 @@
           <div class="panel-body prose">
             <iframe id="clio-player" title="Chosen YouTube video" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
             <form id="clio-manual" hidden>
-              <h3>Trim your own clip</h3>
-              <p>Drag either handle to trim, or drag the highlighted range to move it.</p>
+              <h3 id="clio-trim-heading">Trim a clip</h3>
+              <p>Drag a handle or move the whole range. The source preview follows the part you move.</p>
               <div class="clio-trim-times"><span id="clio-trim-window-start"></span><span id="clio-trim-window-end"></span></div>
               <div id="clio-trim-track" class="clio-trim-track">
                 <button type="button" id="clio-trim-selection" aria-label="Move selected range"></button>
@@ -134,9 +155,17 @@
               </label>
               <div class="clio-actions">
                 <label>Clip slot <select id="clio-slot"></select></label>
-                <button type="button" id="clio-preview-range">Preview range</button>
+                <button type="button" id="clio-preview-range">Play selection</button>
+                <button type="button" id="clio-trim-reset">Reset range</button>
                 <button type="button" id="clio-full-video">Full video</button>
-                <button class="primary" type="submit">Render clip</button>
+                <button id="clio-render-trim" class="primary" type="submit">Render clip</button>
+                <a id="clio-trim-back" href="#clio-queue" hidden>Back to clip queue</a>
+              </div>
+              <div class="clio-actions" aria-label="Adjust by five seconds">
+                <button type="button" data-clio-trim="in" data-delta="-5">Add 5s before</button>
+                <button type="button" data-clio-trim="out" data-delta="5">Add 5s after</button>
+                <button type="button" data-clio-trim="selection" data-delta="-5">Move 5s earlier</button>
+                <button type="button" data-clio-trim="selection" data-delta="5">Move 5s later</button>
               </div>
             </form>
             <form id="clio-review">
@@ -157,6 +186,14 @@
           </div>
         </section>
         </div>
+        <section id="clio-feeds-panel" class="panel" hidden>
+          <div class="panel-head"><div><h2>Daily channel feeds</h2><p>Pick a channel and preview a source. Clio refreshes the feeds daily at 6 a.m. Eastern.</p></div></div>
+          <div class="panel-body prose">
+            <div id="clio-feed-channels" class="clio-delivery-channels" role="group" aria-label="Source feed channel"></div>
+            <p id="clio-feed-status" role="status"></p>
+            <ol id="clio-feed-videos" class="clio-feed-grid"></ol>
+          </div>
+        </section>
         <div id="clio-weekly-panel" hidden>
           <section class="panel">
             <div class="panel-head"><div><h2>Clip queue</h2><p>Review clips from your searches, manual trims, and weekly scans. Send selected clips together to YouTube or your MacBook Desktop.</p></div></div>
@@ -176,6 +213,10 @@
               <div id="clio-batch-clips"></div>
               <section id="clio-batch-activity" hidden>
                 <h3>Recent deliveries</h3>
+                <p id="clio-project-budget" hidden></p>
+                <div id="clio-delivery-channels" class="clio-delivery-channels" role="group" aria-label="Delivery channel"></div>
+                <p id="clio-channel-budget" hidden></p>
+                <p id="clio-delivery-empty" role="status" hidden>No recent deliveries for this destination.</p>
                 <ul id="clio-batch-results" aria-live="polite"></ul>
               </section>
             </div>
@@ -188,6 +229,59 @@
               <p id="clio-weekly-schedule" hidden>Clio scans and prepares clips on Sundays at 9 a.m. Eastern.</p>
               <p id="clio-weekly-status" role="status"></p>
               <ol id="clio-weekly-items"></ol>
+            </div>
+          </section>
+        </div>
+        <div id="clio-analytics-panel" class="clio-analytics" hidden>
+          <section class="panel">
+            <div class="panel-head"><div><h2>YouTube analytics</h2><p id="clio-analytics-status" role="status">Loading analytics…</p></div>
+              <label>Channel <select id="clio-analytics-channel" disabled></select></label>
+            </div>
+            <div id="clio-analytics-content" class="panel-body" hidden>
+              <h3>Current channel totals</h3><p id="clio-analytics-public-status" class="subtext"></p>
+              <div id="clio-analytics-public" class="metrics analytics-metrics"></div>
+              <h3>Channel activity · 28-day window</h3><p id="clio-analytics-report-status" class="subtext"></p>
+              <div id="clio-analytics-report" class="metrics analytics-metrics"></div>
+              <details id="clio-analytics-daily" hidden>
+                <summary>Daily breakdown</summary>
+                <div class="table-scroll" tabindex="0" aria-label="Daily channel activity" role="region">
+                  <table><thead><tr><th scope="col">Date</th><th scope="col">Views</th><th scope="col">Engaged views</th><th scope="col">Likes</th><th scope="col">Watch time</th><th scope="col">Net subscribers</th></tr></thead><tbody id="clio-analytics-days"></tbody></table>
+                </div>
+              </details>
+            </div>
+          </section>
+          <section id="clio-monetization" class="panel" hidden>
+            <div class="panel-head"><div><h2>Progress toward ad revenue</h2><p>Reach 1,000 subscribers and either the watch-hours or Shorts-views target.</p></div>
+              <a id="clio-earn-link" class="text-link" target="_blank" rel="noopener noreferrer">YouTube Studio Earn ↗</a>
+            </div>
+            <div class="panel-body">
+              <div id="clio-monetization-progress" class="metrics analytics-metrics"></div>
+              <details id="clio-earn-details">
+                <summary>Update qualified counts</summary>
+                <p class="subtext">Copy the two qualified counts from Studio Earn. Mount Olympus saves them in this browser for the selected channel.</p>
+                <form id="clio-earn-form" class="clio-actions">
+                  <label>Qualified public watch hours <input id="clio-earn-hours" type="number" min="0" max="1000000000" step="any"></label>
+                  <label>Qualified Shorts views <input id="clio-earn-views" type="number" min="0" max="1000000000000" step="1"></label>
+                  <button type="submit">Save counts</button>
+                </form>
+                <p id="clio-earn-status" class="subtext" role="status"></p>
+              </details>
+            </div>
+          </section>
+          <section id="clio-analytics-uploads" class="panel" hidden>
+            <div class="panel-head"><div><h2>Channel uploads</h2><p id="clio-analytics-video-status"></p></div></div>
+            <div id="clio-analytics-sort" class="panel-body clio-analytics-sort" role="group" aria-label="Sort uploads">
+              <button type="button" data-view-sort="recent" aria-pressed="true">Newest</button>
+              <button type="button" data-view-sort="ascending" aria-pressed="false">Fewest views</button>
+              <button type="button" data-view-sort="descending" aria-pressed="false">Most views</button>
+            </div>
+            <div id="clio-analytics-pagination" class="panel-body clio-analytics-sort" role="group" aria-label="Upload pages" hidden>
+              <button type="button" id="clio-analytics-previous">Previous</button>
+              <span id="clio-analytics-page" role="status"></span>
+              <button type="button" id="clio-analytics-next">Next</button>
+            </div>
+            <div id="clio-analytics-video-table" class="table-scroll" tabindex="0" aria-label="Channel upload analytics" role="region">
+              <table><thead><tr><th scope="col">Video</th><th scope="col" id="clio-analytics-view-heading">Current views</th><th scope="col">Current likes</th><th scope="col">28-day views</th><th scope="col">28-day engaged views</th><th scope="col">28-day watch time</th></tr></thead><tbody id="clio-analytics-videos"></tbody></table>
             </div>
           </section>
         </div>
@@ -210,6 +304,13 @@
           </form>
         </dialog>
       </section>
+      <section class="view" id="kairos" hidden aria-label="Kairos applications">
+        <div class="page-heading"><div><div class="eyebrow"><i></i> OPPORTUNITIES</div><h1>Kairos</h1>
+        <p>Your private application workspace. Set up your profile, find jobs and review progress.</p></div>
+        <a class="button" href="/kairos/" target="_blank" rel="noopener">Open workspace ↗</a></div>
+        <iframe id="kairos-frame" class="kairos-frame" title="Kairos job applications" data-src="/kairos/setup"></iframe>
+      </section>
+      <section class="view" id="litai" hidden aria-label="Litai personal briefing"><div id="litai-root" aria-live="polite"><p>Opening Litai…</p></div></section>
       <section class="view" id="learn" hidden>
         <div class="page-heading"><div><div class="eyebrow"><i></i> FIELD GUIDE</div><h1>How it works</h1><p>Follow a reading or an action from the page to the hardware.</p></div></div>
         <section class="panel"><div class="panel-head"><div><h2>Follow the data</h2><p>The browser, dashboard server and local runtimes each have a role.</p></div></div>

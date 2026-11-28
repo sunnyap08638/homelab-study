@@ -72,6 +72,21 @@ class AccessTests(unittest.TestCase):
         self.assertEqual(self.request("/api/action", body=body, host=host, forwarded=True,
                                       origin=f"https://{host}")[0], 200)
 
+    def test_clio_analytics_requires_authentication_and_uses_fixed_upstream(self):
+        path = "/api/clio/analytics"
+        self.assertEqual(self.request(path, auth=False)[0], 401)
+        self.assertEqual(self.request(path, host=self.server.https_host, forwarded=True, funnel=True)[0], 400)
+        self.assertEqual(self.request(path)[0], 503)  # Demo cannot read real Clio analytics.
+        self.server.dashboard = object()
+        with patch("server.urlopen") as urlopen:
+            upstream = urlopen.return_value.__enter__.return_value
+            upstream.status = 200
+            upstream.read.return_value = b'{"channels":[]}'
+            status, body = self.request(path)
+        self.assertEqual((status, json.loads(body)), (200, {"channels": []}))
+        self.assertEqual(urlopen.call_args.args[0].full_url, "http://127.0.0.1:8765/api/analytics")
+        self.assertEqual(self.request(path + "?redirect=elsewhere")[0], 404)
+
     def test_storage_rescan_requires_login_and_origin(self):
         path = "/api/storage/rescan"
         origin = f"http://{self.local}"

@@ -3,90 +3,63 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mneme</title>
+  <title>Decks · Mneme</title>
   <link rel="stylesheet" href="/study.css">
   <script defer src="/common.js"></script>
   <script defer src="/study.js"></script>
 </head>
 <body>
   <header class="home-header">
-    <div><p class="label">Study workspace</p><h1>Mneme</h1></div>
+    <a class="brand" href="/"><span aria-hidden="true">μ</span>Mneme</a>
     <nav aria-label="Workspace">
-      <a href="#decks">Decks</a>
-      <a href="#import">Import</a>
+      <a href="/" aria-current="page">Decks</a>
+      <a href="/import">Import</a>
+      <a href="/notes">Notes</a>
+      <a href="/generate">Generate</a>
     </nav>
   </header>
   <main class="workspace">
-    <section id="decks" class="deck-library" aria-labelledby="decks-heading">
+    <div class="page-hero library-hero">
+      <div>
+        <p class="label">Study workspace</p>
+        <h1>Deck library</h1>
+        <p>Pick up your reviews or browse the cards in a deck.</p>
+        <button id="new-deck-button" class="primary" type="button" aria-controls="new-deck" aria-expanded="false">New deck</button>
+        <a class="button" href="/import">Import a deck</a>
+        <a class="button" href="/generate">Generate cards</a>
+        <a class="button" href="/cards">Create a card</a>
+      </div>
+      <svg class="hero-orbit" viewBox="0 0 280 180" aria-hidden="true">
+        <g fill="none" stroke="currentColor">
+          <ellipse cx="142" cy="92" rx="124" ry="43" transform="rotate(-23 142 92)"/>
+          <ellipse cx="142" cy="92" rx="108" ry="62" transform="rotate(28 142 92)"/>
+          <circle cx="142" cy="92" r="61" opacity=".4"/>
+        </g>
+        <rect x="112" y="46" width="67" height="89" rx="10" fill="#292747" stroke="#a596e6" transform="rotate(17 146 91)"/>
+        <rect x="99" y="44" width="67" height="89" rx="10" fill="#9d87e2" transform="rotate(-11 133 88)"/>
+        <path d="M117 78l29-6m-27 17 28-6m-25 17 18-4" fill="none" stroke="#211834" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="38" cy="103" r="4" fill="#a9ead7"/>
+        <circle cx="229" cy="46" r="4" fill="#dfc9ff"/>
+        <circle cx="203" cy="140" r="3" fill="#a9ead7"/>
+      </svg>
+    </div>
+    <section id="new-deck" aria-labelledby="new-deck-heading" hidden>
+      <h2 id="new-deck-heading">Create a deck</h2>
+      <form id="new-deck-form">
+        <label for="new-deck-name">Deck name</label>
+        <input id="new-deck-name" name="name" required maxlength="100">
+        <button type="submit">Create deck</button>
+      </form>
+      <p id="new-deck-status" class="notice" role="status"></p>
+    </section>
+    <section id="decks" aria-labelledby="decks-heading">
       <div class="section-heading">
-        <div><h2 id="decks-heading">Your decks</h2><p>Choose a deck to start a study session.</p></div>
+        <h2 id="decks-heading">Your decks</h2>
         <a href="/anki.tsv" download>Export to Anki</a>
       </div>
       <p id="deck-status" role="status">Loading decks…</p>
       <ul id="deck-list" class="deck-list"></ul>
     </section>
-    <section id="import">
-      <h2>Import an Anki deck</h2>
-      <form id="import-deck">
-        <label for="deck-file">Anki package or tab-separated export</label>
-        <input id="deck-file" type="file" name="file" accept=".apkg,.tsv,.txt" aria-describedby="deck-file-limit" required>
-        <p id="deck-file-limit"></p>
-        <label for="deck-name">Deck name (optional)</label>
-        <input id="deck-name" name="name" maxlength="100" placeholder="Defaults to the file name">
-        <button>Upload deck</button>
-        <button type="button" class="cancel-upload" hidden>Cancel upload</button>
-      </form>
-    </section>
-    <section>
-      <h2>Notes</h2>
-      <label for="notes">Synced notes</label>
-      <select id="notes"><option value="">Choose a note</option></select>
-      <button id="open-note">Open note</button>
-      <details>
-        <summary>Paste or upload a note</summary>
-        <form id="import-note">
-          <label for="note-file">Load a text or Markdown file (optional)</label>
-          <input id="note-file" type="file" accept=".md,.txt,text/plain,text/markdown">
-          <label for="name">Title</label>
-          <input id="name" name="name" required maxlength="512">
-          <label for="body">Text</label>
-          <textarea id="body" name="body" rows="5" required maxlength="160000"></textarea>
-          <button>Import note</button>
-        </form>
-      </details>
-      <div id="selected-note"></div>
-    </section>
-    <section id="card-chat">
-      <h2>Flashcard chat</h2>
-      <p>Give directions, paste an excerpt, or attach a PDF. Mneme saves only the cards you choose.</p>
-      <form id="chat-form" autocomplete="off">
-        <label for="chat-directions">What should the cards focus on?</label>
-        <textarea id="chat-directions" name="directions" required rows="2" maxlength="1000"
-          placeholder="Make five exam questions about the main arguments."></textarea>
-        <label for="chat-source">Paste an article or excerpt (optional)</label>
-        <textarea id="chat-source" name="source" rows="3" maxlength="3500"></textarea>
-        <label for="chat-file">Or choose a searchable PDF, text, or Markdown file</label>
-        <p id="chat-file-limit"></p>
-        <input id="chat-file" name="file" type="file" accept=".pdf,.txt,.md" aria-describedby="chat-file-limit">
-        <div id="chat-pages" hidden>
-          <label for="chat-first">First PDF page</label>
-          <input id="chat-first" name="first" type="number" min="1" max="1000000" value="1">
-          <label for="chat-last">Last page (optional)</label>
-          <input id="chat-last" name="last" type="number" min="1" max="1000000">
-        </div>
-        <button>Generate drafts</button>
-        <button type="button" class="cancel-upload" hidden>Cancel upload</button>
-      </form>
-      <form id="chat-save" hidden>
-        <p>Review the drafts below. Send a follow-up to revise them, or save the cards you select.</p>
-        <div id="chat-drafts"></div>
-        <label for="chat-deck">Save to a deck</label>
-        <input id="chat-deck" name="name" required maxlength="100" value="Chat cards">
-        <button>Save selected cards</button>
-        <button id="clear-chat-drafts" type="button">Clear drafts</button>
-      </form>
-    </section>
   </main>
-  <p id="status" role="status" aria-live="polite"></p>
 </body>
 </html>

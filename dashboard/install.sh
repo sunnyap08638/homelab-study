@@ -12,8 +12,10 @@ if [[ ! -e "$config/account.json" && ! -s "$config/password" ]]; then
     python3 -c 'import secrets; print(secrets.token_urlsafe(24))' > "$config/password"
 fi
 if [[ $source_dir != "$app" ]]; then
-    install -m 0600 server.py login.py collect.py worker.py demo.py index.html dashboard.css dashboard.js \
+    install -m 0600 server.py kairos.py login.py collect.py worker.py demo.py index.html dashboard.css dashboard.js litai.css litai.js \
         manifest.webmanifest icon.svg apple-touch-icon.png admin.py enable-admin.sh "$app"
+    install -d -m 0700 "$app/litai"
+    install -m 0600 litai/*.py "$app/litai/"
     install -m 0600 ../wake.py "$app/wake.py"
 fi
 cat > "$units/homelab-dashboard.service" <<'UNIT'

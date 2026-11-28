@@ -1,5 +1,9 @@
 # Mount Olympus
 
+The overview, workload details and storage breakdown include Hestia (`rental-tracker`), Kairos (`auto-apply-homelab`), Clio, Litai and Mount Olympus alongside the media services and Mneme. The project cards open their existing workspaces. Hestia and Kairos have the same confirmed Compose controls as the other container projects. Litai's CPU and RAM are shared with the Mount Olympus systemd service and are labeled **Shared**. Its data directory is measured separately. The Passport photo drive is included in mounted capacity.
+
+CPU percentages in the tables represent a share of all logical CPUs, matching the overview's 0–100% scale. A raw Docker reading of 500% represents five logical CPUs. On an eight-CPU host it displays as 62.5%. Expand a workload to see the core equivalent. The API retains the raw per-core readings for existing clients. Docker resource figures cover the project's running containers. Storage scans count Hestia's shared volume once and include its database separately. Named-volume usage is unavailable while all containers mounting that volume are stopped.
+
 Mount Olympus is the homelab control room. It runs beside Mneme on Ubuntu. The Python server listens on loopback and has its own login. Tailscale Serve can give it a private HTTPS address for computers and phones on your tailnet.
 
 ## Open it on iPhone
@@ -68,7 +72,7 @@ flowchart LR
     Action --> Ollama
 ```
 
-A short runtime sample runs every eight seconds. A separate scan runs every five minutes and measures allocated bytes in the configured data directories. A dash means a value is missing or unavailable. **Partial** means the service total includes only the paths measured so far. A workload's CPU percentage is relative to one logical CPU, so it can exceed 100% when it uses multiple cores. The overview CPU card uses the entire host as its denominator.
+A short runtime sample runs every eight seconds. A separate scan runs every five minutes and measures allocated bytes in the configured data directories. A dash means a value is missing or unavailable. **Partial** means the service total includes only the paths measured so far. The overview and workload tables use the entire host as the CPU denominator. Expanded components also show the number of logical CPUs in use.
 
 ### Try a change in the example dashboard
 
@@ -133,3 +137,19 @@ dig @192.168.1.166 doubleclick.net A
 ```
 
 The router reserves the Pi's wired address and forwards DNS to it. The Overview card checks DNS resolution and the admin page from Ubuntu about once a minute. Its DNS time comes from `dig` in the Ubuntu `dnsutils` package.
+
+## Litai personal briefing
+
+Litai adds a private personal briefing at `/#litai` using the existing login and
+Tailscale address. See [Litai setup and operations](litai/README.md) for provider
+configuration, local preview, permissions, quotas, backups, and the approval-gated
+release procedure. No new listener, Docker migration, or public ingress is needed.
+
+
+## Hestia personal launcher
+
+Hestia appears in Mount Olympus navigation and on Overview. `/hestia` requires the existing private dashboard login and redirects to Hestia's personal entry. The destination is read on each click from `~/rental-tracker/access-url.txt`, which the Hestia tunnel-host update helper maintains. A missing or unsafe URL fails closed. Request query parameters cannot change the destination, and Mount Olympus credentials/cookies are not forwarded to Hestia.
+
+Hestia retains its separate login and MFA. An existing browser session is reused; when authentication is needed, the personal destination is retained through sign-in. Hestia's configured personal account (`sunny`) receives a Mount Olympus return link. Dad and sister continue to use the separate family Hestia portal and their own scoped accounts, without being given Mount Olympus access. No Hestia financial data is embedded in the infrastructure dashboard or copied into Litai.
+
+Only `server.py` and the launcher/card markup in `index.html` change for this integration. Other applications, provider settings and network exposure are preserved. Existing live versions of the two dashboard files were copied to the operator's private dashboard-backups folder before replacement. The Hestia project documents the optional `PERSONAL_OLYMPUS_*` configuration and rollback in `docs/PERSONAL_PORTAL.md`.

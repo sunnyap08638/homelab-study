@@ -1,0 +1,3 @@
+# Ubuntu's maintained python3-cryptography package is supported by the existing system Python.
+# For isolated local development:
+cryptography==46.0.7

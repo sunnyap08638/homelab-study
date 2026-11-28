@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notes · Mneme</title>
+  <link rel="stylesheet" href="/study.css">
+  <script defer src="/common.js"></script>
+  <script defer src="/attachments.js"></script>
+  <script defer src="/notes.js"></script>
+</head>
+<body>
+  <header class="home-header">
+    <a class="brand" href="/"><span aria-hidden="true">μ</span>Mneme</a>
+    <nav aria-label="Workspace">
+      <a href="/">Decks</a>
+      <a href="/import">Import</a>
+      <a href="/notes" aria-current="page">Notes</a>
+      <a href="/generate">Generate</a>
+    </nav>
+  </header>
+  <main class="workspace">
+    <div class="page-hero">
+      <p class="label">Study materials</p>
+      <h1>Notes</h1>
+      <p>Open a synced note or add one of your own.</p>
+    </div>
+    <section>
+      <h2>Your notes</h2>
+      <p id="status" class="notice" role="status"></p>
+      <label for="notes">Synced notes</label>
+      <select id="notes"><option value="">Choose a note</option></select>
+      <button id="open-note">Open note</button>
+      <details>
+        <summary>Paste or upload a note</summary>
+        <form id="import-note">
+          <label for="note-file">Load a text or Markdown file (optional)</label>
+          <input id="note-file" type="file" accept=".md,.txt,text/plain,text/markdown">
+          <label for="name">Title</label>
+          <input id="name" name="name" required maxlength="512">
+          <label for="body">Text</label>
+          <textarea id="body" name="body" rows="5" required maxlength="160000"></textarea>
+          <button>Import note</button>
+        </form>
+      </details>
+      <div id="selected-note"></div>
+    </section>
+  </main>
+</body>
+</html>

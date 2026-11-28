@@ -1,0 +1,23 @@
+[Unit]
+Description=Codex always-on homelab remote access
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=%h/codex-workspace
+Environment=PATH=%h/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecCondition=%h/.local/bin/codex login status
+ExecStart=%h/.local/bin/codex app-server --remote-control --listen unix:// --managed-daemon
+Restart=always
+RestartSec=15
+TimeoutStopSec=30
+KillMode=control-group
+UMask=0077
+Nice=5
+CPUWeight=50
+CPUQuota=200%
+MemoryHigh=1G
+MemoryMax=2G
+
+[Install]
+WantedBy=default.target

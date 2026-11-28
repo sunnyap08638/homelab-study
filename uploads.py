@@ -6,6 +6,7 @@ import tempfile
 import threading
 import time
 from dataclasses import dataclass, field
+from contextlib import contextmanager
 from pathlib import Path
 from secrets import token_hex
 
@@ -141,6 +142,15 @@ class Uploads:
                 raise UploadError("The upload is incomplete or already being processed.")
             upload.state = "working"
         return upload
+
+    @contextmanager
+    def inspect(self, key):
+        upload = self.get(key)
+        with upload.lock:
+            if upload.state != "uploading" or upload.offset != upload.size:
+                raise UploadError("The upload is incomplete or already being processed.")
+            upload.updated = time.monotonic()
+            yield upload.path
 
     def finish(self, upload, result=None, error=None):
         with upload.lock:

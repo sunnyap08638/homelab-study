@@ -16,7 +16,11 @@ PROJECTS = {
     "jellyfin": ("Jellyfin", "Movies & television", HOME / "jellyfin/docker-compose.yml"),
     "navidrome": ("Navidrome", "Music streaming", HOME / "navidrome/docker-compose.yml"),
     "project-clio": ("Project Clio", "YouTube highlights & clips", HOME / "project-clio/compose.yaml"),
+    "rental-tracker": ("Hestia", "Properties, businesses & reports", HOME / "rental-tracker/compose.yaml"),
+    "auto-apply-homelab": ("Kairos", "Job applications & resume workspace", HOME / "auto-apply-homelab/compose.yaml"),
 }
+PROJECT_LINKS = {"project-clio": "#clio", "rental-tracker": "/hestia",
+                 "auto-apply-homelab": "#kairos", "litai": "#litai"}
 VOLUMES = {
     "immich": [("Photo library", HOME / "immich-app/library"),
                ("PostgreSQL", "immich-db"), ("Machine learning cache", "immich-ml")],
@@ -24,7 +28,18 @@ VOLUMES = {
                  ("Configuration", HOME / "jellyfin/config"), ("Transcode cache", HOME / "jellyfin/cache")],
     "navidrome": [("Music library", Path("/mnt/media/music")), ("Database & cache", HOME / "navidrome/data")],
     "project-clio": [("Clips & project data", "clio-data")],
+    "rental-tracker": [("Documents & private files", "hestia-files"), ("PostgreSQL", "hestia-db")],
+    "auto-apply-homelab": [("Applications, resumes & browser data", "kairos-data")],
+    "litai": [("Briefings, cache & encrypted connections", HOME / ".local/share/litai")],
+    "mount-olympus": [("Dashboard code & assets", HOME / ".local/share/homelab-dashboard")],
     "mneme": [("SQLite & saved media", "mneme-data"), ("Temporary imports", "mneme-temp")],
+}
+# Fixed named volumes, counted once even when multiple containers share them.
+DOCKER_VOLUMES = {
+    "clio-data": ("project-clio", "project-clio_clio-data", "/data", None),
+    "hestia-files": ("rental-tracker", "rental-tracker_private_data", "/data/private", None),
+    "hestia-db": ("rental-tracker", "rental-tracker_postgres_data", "/var/lib/postgresql/data", "postgres"),
+    "kairos-data": ("auto-apply-homelab", "auto-apply-homelab_auto-apply-data", "/data", None),
 }
 ADMIN = "/usr/local/sbin/homelab-dashboard-admin"
 PI_ADDRESS = "192.168.1.166"
@@ -52,6 +67,22 @@ def sum_known(values):
     return sum(values) if values and None not in values else None
 
 
+def docker_volume_bytes(spec):
+    project, volume, path, user = spec
+    try:
+        containers = run("docker", "ps", "--filter", f"label=com.docker.compose.project={project}",
+                         "--filter", f"volume={volume}", "--format", "{{.ID}}").split()
+    except COMMAND_ERRORS:
+        return None
+    for container in containers:
+        try:
+            args = ["docker", "exec", *(["--user", user] if user else []), container, "du", "-skx", "--", path]
+            return int(run(*args, timeout=20).split()[0]) * 1024
+        except (IndexError, *COMMAND_ERRORS):
+            continue
+    return None
+
+
 def scan_storage():
     try:
         protected = admin("storage", timeout=110)
@@ -61,12 +92,8 @@ def scan_storage():
     with ThreadPoolExecutor(max_workers=2) as pool:
         measured = dict(zip(paths, pool.map(du, paths), strict=True))
     measured.update(protected)
-    try:
-        # The named Docker volume is readable from Clio while its container is running.
-        output = run("docker", "exec", "project-clio-clio-1", "nice", "-n", "15", "du", "-sxB1", "/data", timeout=20)
-        measured["clio-data"] = int(output.split(maxsplit=1)[0]) if output.strip() else None
-    except COMMAND_ERRORS:
-        pass
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        measured.update(zip(DOCKER_VOLUMES, pool.map(docker_volume_bytes, DOCKER_VOLUMES.values()), strict=True))
     return {app: [{"label": label, "bytes": measured.get(key)} for label, key in volumes]
             for app, volumes in VOLUMES.items()}
 
@@ -81,15 +108,16 @@ def mem_bytes(value):
 
 
 def docker_rows():
-    template = '{{.ID}}\t{{.Names}}\t{{.State}}\t{{.Status}}\t{{.Label "com.docker.compose.project"}}'
+    template = '{{.ID}}\t{{.Names}}\t{{.State}}\t{{.Status}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.oneoff"}}'
     result = {}
     for line in run("docker", "ps", "-a", "--format", template).splitlines():
-        ident, name, state, status, project = line.split("\t")
+        ident, name, state, status, project, one_off = line.split("\t")
         if project in PROJECTS:
             health = ("unhealthy" if "(unhealthy)" in status else
                       "starting" if "(health: starting)" in status else state)
             result.setdefault(project, []).append({
                 "id": ident, "name": name, "state": state, "health": health, "cpu": None, "memory": None,
+                "one_off": one_off.casefold() == "true",
             })
     return result
 
@@ -111,6 +139,8 @@ def docker_stats(groups):
 
 
 def project_state(rows):
+    # Compose run jobs are optional work, not required always-on services.
+    rows = [row for row in rows if not row.get("one_off", False)]
     active = [row for row in rows if row["state"] in {"running", "restarting", "paused"}]
     if not rows:
         return "Unknown"
@@ -127,7 +157,8 @@ def project_service(key, rows):
     return dict(id=key, name=name, description=description, runtime="Docker Compose",
                 state=project_state(rows), controls=bool(rows) and compose_file.is_file(),
                 cpu=sum_known([row["cpu"] for row in running]),
-                memory=sum_known([row["memory"] for row in running]), components=rows)
+                memory=sum_known([row["memory"] for row in running]), components=rows,
+                href=PROJECT_LINKS.get(key))
 
 
 def disk(mount, label):
@@ -143,6 +174,7 @@ class Collector:
     def __init__(self):
         self.previous_cpu = None
         self.previous_mneme = None
+        self.previous_dashboard = None
         self.pi_sample = None
         self.pi_checked_at = float("-inf")
         self.cores = os.cpu_count()
@@ -198,7 +230,28 @@ class Collector:
         return dict(name=socket.gethostname(), processor=self.processor, cores=self.cores, cpu=cpu,
                     memory=mem["MemTotal"] - mem["MemAvailable"], memory_total=mem["MemTotal"],
                     uptime=int(float(Path("/proc/uptime").read_text().split()[0])),
-                    disks=[disk("/", "System SSD"), disk("/mnt/media", "Media drive")])
+                    disks=[disk("/", "System SSD"), disk("/mnt/media", "Media drive"),
+                           disk("/mnt/passport", "Passport photo drive")])
+
+    def dashboard(self):
+        cpu, memory = None, None
+        try:
+            relative = Path("/proc/self/cgroup").read_text().strip().removeprefix("0::/")
+            group = Path("/sys/fs/cgroup") / relative
+            counters = dict(line.split() for line in (group / "cpu.stat").read_text().splitlines())
+            memory = int((group / "memory.current").read_text())
+            sample = (time.monotonic(), int(counters["usage_usec"]))
+            if self.previous_dashboard:
+                elapsed = sample[0] - self.previous_dashboard[0]
+                if elapsed > 0:
+                    cpu = max(0, (sample[1] - self.previous_dashboard[1]) / elapsed / 10_000)
+            self.previous_dashboard = sample
+        except (KeyError, *COMMAND_ERRORS):
+            self.previous_dashboard = None
+        return dict(id="mount-olympus", name="Mount Olympus", description="Dashboard & shared Litai runtime",
+                    runtime="systemd user service", state="Running", controls=False,
+                    controls_note="Managed on Ubuntu", cpu=cpu, memory=memory,
+                    components=[dict(name="homelab-dashboard", health="running", cpu=cpu, memory=memory)])
 
     def mneme_cgroup(self):
         try:

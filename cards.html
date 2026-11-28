@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Card editor · Mneme</title>
+  <link rel="stylesheet" href="/study.css">
+  <script defer src="/common.js"></script>
+  <script defer src="/attachments.js"></script>
+  <script defer src="/cards.js"></script>
+</head>
+<body>
+  <header class="home-header">
+    <a class="brand" href="/"><span aria-hidden="true">μ</span>Mneme</a>
+    <nav aria-label="Workspace">
+      <a href="/">Decks</a>
+      <a href="/import">Import</a>
+      <a href="/notes">Notes</a>
+      <a href="/generate">Generate</a>
+    </nav>
+  </header>
+  <main class="workspace">
+    <div class="page-hero">
+      <p class="label">Deck library</p>
+      <h1>Card editor</h1>
+      <p>Write your own cards or update cards in a deck.</p>
+    </div>
+    <div class="generator-grid">
+      <section aria-labelledby="card-heading">
+        <div class="section-heading">
+          <h2 id="card-heading">Create a card</h2>
+          <a id="new-card" href="/cards" hidden>New card</a>
+        </div>
+        <p id="status" class="notice" role="status"></p>
+        <form id="card-editor">
+          <div id="card-destination">
+            <label for="card-deck">Deck</label>
+            <select id="card-deck" name="deck"><option value="">Create or name a deck</option></select>
+            <div id="card-new-deck">
+              <label for="card-deck-name">Deck name</label>
+              <input id="card-deck-name" name="name" required maxlength="100">
+            </div>
+          </div>
+          <p class="field-help">Up to three attachments per side. JPEG, PNG, or WebP up to 8 MB. MP4 up to 25 MB.</p>
+          <label for="card-front">Question</label>
+          <textarea id="card-front" name="front" rows="3" maxlength="500"></textarea>
+          <div id="card-front-media" class="editor-media"></div>
+          <label for="card-back">Answer</label>
+          <textarea id="card-back" name="back" rows="4" maxlength="2000"></textarea>
+          <div id="card-back-media" class="editor-media"></div>
+          <p id="card-format-help" class="field-help" hidden>When you edit a side of an imported card, Mneme saves the new text and keeps its media below the text.</p>
+          <button id="save-card" type="submit" disabled>Save card</button>
+        </form>
+      </section>
+      <section aria-labelledby="deck-cards-heading">
+        <div class="section-heading">
+          <h2 id="deck-cards-heading">Cards in this deck</h2>
+          <a id="study-edited-deck" hidden>Study deck</a>
+        </div>
+        <form id="search-cards" hidden>
+          <label for="card-query">Search questions and answers</label>
+          <input type="search" id="card-query" maxlength="150">
+          <button type="submit">Search</button>
+        </form>
+        <p id="card-list-status" class="field-help" role="status"></p>
+        <ul id="card-list" class="deck-list"></ul>
+        <button id="more-cards" type="button" hidden>Show more cards</button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

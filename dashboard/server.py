@@ -12,6 +12,7 @@ import shutil
 import threading
 import time
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from collect import (COMMAND_ERRORS, PROJECTS, Collector, admin, compose_action,
@@ -20,13 +21,33 @@ from demo import Demo
 from login import CONFIG, authorization
 from wake import WorkerUnavailable
 from worker import configured_worker, power, summary
+from kairos import serve as kairos_serve
+from litai import Litai
+from litai.http import serve_get as litai_get, serve_post as litai_post
 
 ROOT = Path(__file__).resolve().parent
 POLL_SECONDS = 8
+HESTIA_URL_FILE = Path.home() / "rental-tracker/access-url.txt"
+
+
+def hestia_destination():
+    """Read the operator-managed public portal URL; never accept a request target."""
+    url = HESTIA_URL_FILE.read_text().strip()
+    if not url or len(url) > 400 or any(ord(c) < 33 for c in url):
+        raise ValueError("Invalid Hestia address")
+    parsed = urlsplit(url)
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
+            or parsed.port not in (None, 443) or parsed.path not in ("", "/")
+            or parsed.query or parsed.fragment):
+        raise ValueError("Invalid Hestia address")
+    return url.rstrip("/") + "/personal/olympus/"
+
 ASSETS = {
     "/": ("index.html", "text/html"),
     "/dashboard.css": ("dashboard.css", "text/css"),
     "/dashboard.js": ("dashboard.js", "text/javascript"),
+    "/litai.js": ("litai.js", "text/javascript"),
+    "/litai.css": ("litai.css", "text/css"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
     "/apple-touch-icon.png": ("apple-touch-icon.png", "image/png"),
@@ -39,6 +60,7 @@ class Live:
     def __init__(self):
         self.collector = Collector()
         self.latest = None
+        self.litai_available = False
         self.storage = (None, {})
         self.storage_status = "queued"
         self.storage_condition = threading.Condition()
@@ -112,7 +134,7 @@ class Live:
                             logging.warning("Invalid Mneme worker configuration")
                         self.worker_config = settings
                     worker_task = pool.submit(summary, self.worker)
-                    services = docker_task.result() + [self.collector.mneme(config)]
+                    services = docker_task.result() + [self.collector.mneme(config), self.collector.dashboard()]
                     self.latest = dict(mode="live", timestamp=time.time(), host=host_task.result(),
                                        services=services, worker=worker_task.result(), admin=enabled,
                                        processes=process_task.result(), raspberry_pi=pi_task.result())
@@ -136,8 +158,13 @@ class Live:
         with self.storage_condition:
             timestamp, sizes = self.storage
             status = self.storage_status
+        services = [*snap["services"], dict(
+            id="litai", name="Litai", description="Personal briefing, calendar & commute",
+            runtime="Mount Olympus module", state="Running" if self.litai_available else "Unavailable",
+            controls=False, controls_note="Managed with Mount Olympus", shared_with="Mount Olympus",
+            cpu=None, memory=None, components=[], href="#litai")]
         return {**snap, "storage_timestamp": timestamp, "storage_status": status,
-                "services": [{**row, "volumes": sizes.get(row["id"], [])} for row in snap["services"]]}
+                "services": [{**row, "volumes": sizes.get(row["id"], [])} for row in services]}
 
     def action(self, body):
         key, action = body["id"], body["action"]
@@ -221,9 +248,13 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         page = mime == "text/html" and self.path == "/"
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin" if page else "no-referrer")
-        frames = "; frame-src https://www.youtube.com" if page else ""
+        media_policy = ("; frame-src 'self' https://www.youtube.com; img-src 'self' https://i.ytimg.com"
+                        "; script-src 'self' https://www.youtube.com/iframe_api https://www.youtube.com/s/player/"
+                        if page else "")
         self.send_header("Content-Security-Policy",
-                         "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" + frames)
+                         "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors " +
+                         ("'self'" if self.path == "/clio/upload-agent" or self.path.startswith("/kairos/") else "'none'") + media_policy +
+                         ("; style-src 'self' 'unsafe-inline'; img-src 'self' data:" if self.path.startswith("/kairos/") else ""))
         for name, value in headers.items():
             self.send_header(name.replace("_", "-"), value)
         self.end_headers()
@@ -276,6 +307,47 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, URLError, ValueError):
             self.json(503, {"error": "Clio is unavailable on the homeserver."})
 
+    def clio_agent_asset(self, upstream, mime):
+        if isinstance(self.server.dashboard, Demo):
+            self.json(503, {"error": "Clio is available on the live dashboard."})
+            return
+        try:
+            with urlopen(Request("http://127.0.0.1:8765" + upstream), timeout=5) as response:
+                data = response.read(2 * 1024 * 1024 + 1)
+                if len(data) > 2 * 1024 * 1024:
+                    raise ValueError("Asset too large")
+                self.send(response.status, data, mime)
+        except (OSError, URLError, ValueError):
+            self.json(503, {"error": "The Clio upload agent is unavailable."})
+
+    def clio_video_chunk(self, file_id, offset):
+        if (self.headers.get("Origin") != self.expected_origin()
+                or self.headers.get_content_type() != "application/octet-stream"):
+            self.json(403, {"error": "Use the dashboard video uploader."})
+            return
+        length = self.headers.get("Content-Length", "")
+        if (not re.fullmatch(r"[0-9]{1,7}", length) or not 0 < int(length) <= 2 * 1024 * 1024
+                or self.headers.get("Transfer-Encoding")):
+            self.json(400, {"error": "Send a video chunk up to 2 MiB."})
+            return
+        if isinstance(self.server.dashboard, Demo):
+            self.json(503, {"error": "Clio is available on the live dashboard."})
+            return
+        try:
+            self.connection.settimeout(120)
+            data = self.rfile.read(int(length))
+            if len(data) != int(length):
+                raise ValueError("Incomplete video chunk")
+            upstream = Request(f"http://127.0.0.1:8765/api/media/files/{file_id}/chunks/{offset}",
+                               data=data, headers={"Content-Type": "application/octet-stream"})
+            with urlopen(upstream, timeout=60) as response:
+                self.json(response.status, json.load(response))
+        except HTTPError as error:
+            with error:
+                self.json(error.code, {"error": "Clio could not save this video chunk. Resume the upload."})
+        except (OSError, URLError, ValueError):
+            self.json(503, {"error": "Video transfer interrupted. Submit again to resume."})
+
     def clio_clip(self, job_id, name):
         if isinstance(self.server.dashboard, Demo):
             self.json(503, {"error": "Clio is available on the live dashboard."})
@@ -317,13 +389,48 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not self.authorized():
             return
+        if self.path in {"/hestia", "/hestia/"}:
+            try:
+                destination = hestia_destination()
+            except (OSError, ValueError):
+                self.json(503, {"error": "Hestia's portal address is not configured."})
+                return
+            self.send(303, b"", "text/html", Location=destination)
+            return
+        if self.path == "/kairos":
+            self.send(303, b"", "text/html", Location="/kairos/")
+            return
+        if self.path.startswith("/kairos/"):
+            kairos_serve(self)
+            return
         if self.path in ASSETS:
             filename, mime = ASSETS[self.path]
             self.send(200, (ROOT / filename).read_bytes(), mime)
+        elif self.path.startswith("/api/litai/"):
+            litai_get(self)
         elif self.path == "/api/clio/weekly":
             self.clio_request("/api/weekly")
         elif self.path == "/api/clio/weekly/clips":
             self.clio_request("/api/weekly/clips")
+        elif self.path == "/api/clio/gemini-notices":
+            self.clio_request("/api/gemini-notices")
+        elif self.path == "/api/clio/feeds":
+            self.clio_request("/api/feeds")
+        elif self.path == "/clio/upload-agent":
+            self.clio_agent_asset("/upload-agent?embedded=1", "text/html")
+        elif self.path in {
+            "/clio/upload-agent/static/dashboard.css",
+            "/clio/upload-agent/static/upload_agent.css",
+            "/clio/upload-agent/static/upload_agent.js",
+        }:
+            name = self.path.rsplit("/", 1)[1]
+            self.clio_agent_asset("/static/" + name, "text/javascript" if name.endswith(".js") else "text/css")
+        elif self.path == "/api/clio/upload-agent":
+            self.clio_request("/api/upload-agent")
+        elif self.path == "/api/clio/media" or re.fullmatch(r"/api/clio/media/files/[0-9a-f]{32}", self.path):
+            self.clio_request(self.path.replace("/api/clio", "/api", 1))
+        elif self.path == "/api/clio/analytics":
+            self.clio_request("/api/analytics")
         elif self.path == "/api/clio/queue":
             self.clio_request("/api/queue")
         elif match := re.fullmatch(r"/api/clio/([0-9a-f]{32})/(clip-0[1-3]\.mp4)", self.path):
@@ -341,6 +448,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authorized():
             return
+        if self.path.startswith("/kairos/"):
+            kairos_serve(self)
+            return
+        if match := re.fullmatch(r"/api/clio/media/files/([0-9a-f]{32})/chunks/([0-9]{1,10})", self.path):
+            self.clio_video_chunk(*match.groups())
+            return
         if (self.headers.get("Origin") != self.expected_origin()
                 or self.headers.get_content_type() != "application/json"):
             self.json(403, {"error": "Use the dashboard page to submit this request."})
@@ -353,6 +466,11 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(int(length)))
             if not isinstance(body, dict):
                 raise ValueError("Send a JSON object.")
+            if self.path.startswith("/api/litai/"):
+                if self.headers.get("Transfer-Encoding"):
+                    raise ValueError("Litai requires a bounded Content-Length request.")
+                litai_post(self, body)
+                return
             if self.path == "/api/storage/rescan":
                 self.json(202, self.server.dashboard.request_storage_scan())
                 return
@@ -368,7 +486,16 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/clio/queue":
                 self.clio_request("/api/queue", body)
                 return
-            if match := re.fullmatch(r"/api/clio/([0-9a-f]{32})/(clips|generate|review)", self.path):
+            if self.path in {"/api/clio/upload-agent", "/api/clio/upload-agent/cloud"}:
+                self.clio_request(self.path.replace("/api/clio", "/api", 1), body)
+                return
+            if self.path in {"/api/clio/media/files", "/api/clio/media/jobs", "/api/clio/media/connections/check"} or re.fullmatch(r"/api/clio/media/jobs/[0-9a-f]{32}/publish", self.path):
+                self.clio_request(self.path.replace("/api/clio", "/api", 1), body)
+                return
+            if self.path == "/api/clio/feeds/select":
+                self.clio_request("/api/feeds/select", body)
+                return
+            if match := re.fullmatch(r"/api/clio/([0-9a-f]{32})/(clips|generate|review|cancel-upload)", self.path):
                 job_id, action = match.groups()
                 self.clio_request(f"/api/jobs/{job_id}/{action}", body)
                 return
@@ -395,6 +522,8 @@ class Handler(BaseHTTPRequestHandler):
             self.json(503, {"error": "The command could not be confirmed. Refresh and check the current state."})
 
     def log_message(self, format, *args):
+        if self.path.startswith(("/api/litai/", "/kairos/")):
+            return  # OAuth callback query strings and mailbox metadata must never be logged.
         if args[1] != "200":
             super().log_message(format, *args)
 
@@ -413,7 +542,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--demo", action="store_true")
     parser.add_argument("--port", type=int, default=8790)
+    parser.add_argument("--litai-preview", type=Path, help="Isolated local Litai data directory; requires --demo and disables provider polling")
     args = parser.parse_args()
+    if args.litai_preview and not args.demo:
+        parser.error("--litai-preview requires --demo")
     try:
         expected = None if args.demo else authorization()
         https_host = None if args.demo else configured_https_host()
@@ -426,8 +558,24 @@ def main():
         server.local_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
         server.https_host = https_host
         server.dashboard = Demo() if args.demo else Live()
+        server.litai = None
+        if not args.demo or args.litai_preview:
+            try:
+                server.litai = Litai(args.litai_preview or Path.home() / ".local/share/litai",
+                                     CONFIG / "litai", preview=args.demo,
+                                     worker_settings=lambda: getattr(server.dashboard, "worker_config", None) or {})
+                server.litai.start()
+                if not args.demo:
+                    server.dashboard.litai_available = True
+            except Exception:
+                server.litai = None
+                logging.warning("Litai storage unavailable; existing dashboard remains available.")
         print(f"Mount Olympus {'example' if args.demo else 'live'} at http://127.0.0.1:{port}", flush=True)
-        server.serve_forever()
+        try:
+            server.serve_forever()
+        finally:
+            if server.litai:
+                server.litai.close()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,49 @@
+/* Litai is scoped so existing Mount Olympus and Clio styling stays intact. */
+#litai { --litai-accent:#a7b4fb; --litai-muted:#a5a9b4; }
+#litai .lt-hero { border:1px solid #373b4c; border-radius:16px; padding:30px; margin-bottom:22px; background:linear-gradient(120deg,#252638,#1b1d23 70%); position:relative; overflow:hidden; }
+#litai .lt-hero::after { content:'Λ'; position:absolute; right:24px; top:-26px; font:200px Georgia,serif; color:#a7b4fb0c; pointer-events:none; }
+#litai .lt-kicker { color:var(--litai-accent); font-size:11px; letter-spacing:.18em; text-transform:uppercase; }
+#litai h1 { font-family:Georgia,serif; font-weight:400; letter-spacing:-.04em; font-size:42px; margin:12px 0; }
+#litai .lt-hero p { color:#b8bdcc; max-width:680px; line-height:1.65; margin:6px 0; }
+#litai .lt-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:20px; }
+#litai .lt-tabs button { border-radius:22px; padding:10px 17px; }
+#litai .lt-tabs button[aria-pressed="true"] { background:#30344e; color:#dce1ff; border-color:#6571a8; }
+#litai .lt-top { display:flex; justify-content:space-between; align-items:center; gap:16px; position:relative; z-index:1; }
+#litai .lt-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+#litai .lt-card { border:1px solid #353840; background:#1c1e22; border-radius:12px; padding:22px; min-width:0; }
+#litai .lt-card h2 { font-size:17px; margin:0 0 8px; }
+#litai .lt-card h3 { font-size:14px; margin:0 0 6px; line-height:1.5; }
+#litai .lt-muted, #litai small { color:var(--litai-muted); font-size:12px; line-height:1.6; }
+#litai .lt-empty { padding:22px 0; color:#afb4c2; font-size:14px; line-height:1.7; }
+#litai .lt-empty strong { display:block; font-size:17px; color:#e1e3eb; font-weight:500; margin-bottom:7px; }
+#litai .lt-status { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 0; font-size:12px; color:#afb4c2; }
+#litai .lt-badge { display:inline-block; border:1px solid #444955; border-radius:5px; padding:2px 7px; color:#bac4ff; font-size:11px; }
+#litai .lt-badge.error, #litai .lt-badge.reconnect { color:#f0abab; border-color:#77464c; }
+#litai .lt-badge.stale, #litai .lt-badge.disconnected { color:#e1c694; border-color:#665b42; }
+#litai .lt-item { padding:16px 0; border-top:1px solid #30333c; overflow-wrap:anywhere; }
+#litai .lt-item p { font-size:13px; color:#bec1cb; line-height:1.65; margin:7px 0; }
+#litai a { color:#bac4ff; text-decoration:none; }
+#litai a:hover { text-decoration:underline; }
+#litai .lt-number { font-size:29px; font-variant-numeric:tabular-nums; margin:10px 0; color:#e3e5ee; }
+#litai .lt-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:12px 0; }
+#litai form { display:grid; gap:15px; }
+#litai label { display:grid; gap:7px; font-size:13px; color:#d0d3dd; }
+#litai input, #litai textarea, #litai select { width:100%; box-sizing:border-box; background:#14161a; border:1px solid #454a58; border-radius:7px; color:#e2e4ee; padding:11px; font:inherit; min-height:42px; }
+#litai textarea { min-height:100px; resize:vertical; }
+#litai .lt-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+#litai details { border-top:1px solid #343944; padding-top:15px; margin-top:16px; }
+#litai summary { cursor:pointer; padding:8px 0; }
+#litai .lt-notice { border:1px solid #57516d; background:#282431; padding:14px 18px; border-radius:8px; margin:0 0 16px; line-height:1.6; font-size:13px; }
+#litai .lt-error { color:#f4b9b9; }
+#litai .lt-flash { min-height:24px; margin-bottom:12px; font-size:13px; }
+#litai iframe { width:100%; aspect-ratio:16/9; border:0; margin:12px 0; border-radius:8px; }
+#litai .lt-video { width:100%; text-align:left; padding:15px; background:#252a3a; }
+#litai button { min-height:42px; }
+#litai .lt-full { grid-column:1 / -1; }
+#litai :focus-visible { outline:2px solid #bdc8ff; outline-offset:4px; }
+@media(max-width:900px) { #litai .lt-grid { grid-template-columns:1fr; } }
+@media(max-width:560px) { #litai .lt-hero { padding:22px; } #litai h1 { font-size:35px; } #litai .lt-top { align-items:flex-start; flex-direction:column; } #litai .lt-card { padding:18px; } #litai .lt-form-grid { grid-template-columns:1fr; } #litai .lt-tabs { gap:5px; } #litai .lt-tabs button { padding:9px 12px; font-size:12px; } }
+dialog.lt-mail-dialog { color: inherit; background: #17191f; border: 1px solid #565964; border-radius: 18px; max-width: 760px; width: calc(100% - 40px); max-height: 85dvh; padding: 24px; }
+.lt-mail-dialog::backdrop { background: #000b; }
+.lt-mail-body { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.6; }
+#litai-root code { overflow-wrap: anywhere; white-space: normal; }

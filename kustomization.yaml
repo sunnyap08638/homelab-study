@@ -7,14 +7,25 @@ configMapGenerator:
   - name: home-study-code
     files:
       - app.py
+      - card_media.py
       - anki_import.py
       - uploads.py
-      - pdf_source.py
+      - chat_source.py
       - requirements.txt
       - wake.py
       - index.html
+      - import.html
+      - notes.html
+      - generate.html
+      - cards.html
       - review.html
       - common.js
       - study.js
+      - upload.js
+      - import.js
+      - notes.js
+      - generate.js
+      - cards.js
+      - attachments.js
       - review.js
       - study.css

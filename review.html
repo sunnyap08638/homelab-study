@@ -6,11 +6,12 @@
   <title>Study session · Mneme</title>
   <link rel="stylesheet" href="/study.css">
   <script defer src="/common.js"></script>
+  <script defer src="/attachments.js"></script>
   <script defer src="/review.js"></script>
 </head>
 <body class="review-page">
   <header class="session-header">
-    <a class="deck-return" href="/#decks">← Decks</a>
+    <a class="deck-return" href="/">← Decks</a>
     <div class="session-title">
       <p class="label" id="session-mode"></p>
       <h1 id="session-title">Study session</h1>
@@ -27,6 +28,7 @@
     <div class="session-meta">
       <p id="session-progress"></p>
       <p id="status" role="status"></p>
+      <a id="edit-review-card" hidden>Edit card</a>
     </div>
     <div class="review-actions">
       <button id="show-answer" class="primary" type="button" hidden>Show answer</button>

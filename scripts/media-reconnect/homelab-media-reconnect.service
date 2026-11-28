@@ -1,0 +1,15 @@
+[Unit]
+Description=Reconnect the known media drive and refresh stale media mounts
+After=local-fs.target systemd-udevd.service docker.service
+ConditionPathExists=/dev/disk/by-uuid/01414ae6-893b-4ff9-bc95-d2270828a4eb
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/homelab-media-reconnect
+TimeoutStartSec=180
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+RuntimeDirectory=homelab-media-reconnect
+Environment=DOCKER_CONFIG=/run/homelab-media-reconnect

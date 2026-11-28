@@ -1,0 +1,56 @@
+<div id="homelab-corner-plan">
+  <style>
+    #homelab-corner-plan { color:var(--foreground); }
+    #homelab-corner-plan .shelf-layout { display:grid; grid-template-columns:minmax(110px,200px) minmax(0,1fr); gap:calc(var(--font-size-base) * 1.2); align-items:stretch; }
+    #homelab-corner-plan .drawing { width:100%; height:100%; min-height:340px; }
+    #homelab-corner-plan .labels { display:grid; grid-template-rows:1fr 1fr 1fr; gap:calc(var(--font-size-base) * .7); }
+    #homelab-corner-plan .zone { display:flex; flex-direction:column; justify-content:center; gap:calc(var(--font-size-base) * .35); }
+    #homelab-corner-plan .dimensions { margin-top:calc(var(--font-size-base) * 1); display:flex; flex-wrap:wrap; gap:calc(var(--font-size-base) * .6); }
+    #homelab-corner-plan .edge { stroke:color-mix(in srgb,var(--foreground) 65%,var(--background)); stroke-width:1; vector-effect:non-scaling-stroke; }
+    #homelab-corner-plan .structure { fill:color-mix(in srgb,var(--foreground) 9%,var(--background)); }
+    #homelab-corner-plan .device { fill:var(--background); }
+    #homelab-corner-plan .rule { stroke:color-mix(in srgb,var(--foreground) 30%,var(--background)); stroke-width:1; fill:none; vector-effect:non-scaling-stroke; }
+    #homelab-corner-plan .port { fill:color-mix(in srgb,var(--foreground) 22%,var(--background)); }
+  </style>
+  <div class="shelf-layout">
+    <svg class="drawing" viewBox="0 0 180 380" role="img" aria-labelledby="shelf-title shelf-desc">
+      <title id="shelf-title">Three-tier corner shelf concept</title>
+      <desc id="shelf-desc">Switch and Raspberry Pi on top, Dell laptop in the middle, Cenmate enclosure and WD Passport below. Illustration is schematic, with equipment dimensions still to be confirmed.</desc>
+      <g class="edge structure">
+        <rect x="14" y="30" width="6" height="324"/>
+        <rect x="158" y="30" width="6" height="324"/>
+        <rect x="12" y="88" width="154" height="7"/>
+        <rect x="12" y="211" width="154" height="7"/>
+        <rect x="12" y="334" width="154" height="7"/>
+        <rect x="9" y="354" width="16" height="5"/>
+        <rect x="153" y="354" width="16" height="5"/>
+      </g>
+      <g class="edge device">
+        <rect x="30" y="64" width="72" height="20" rx="2"/>
+        <rect x="118" y="65" width="29" height="17" rx="2"/>
+        <rect x="39" y="139" width="104" height="53" rx="2"/>
+        <path d="M34 196H148L153 203H28Z"/>
+        <rect x="36" y="247" width="53" height="81" rx="2"/>
+        <rect x="111" y="302" width="35" height="25" rx="3"/>
+      </g>
+      <g class="port">
+        <rect x="34" y="73" width="5" height="5"/><rect x="42" y="73" width="5" height="5"/>
+        <rect x="50" y="73" width="5" height="5"/><rect x="58" y="73" width="5" height="5"/>
+        <rect x="66" y="73" width="5" height="5"/><rect x="74" y="73" width="5" height="5"/>
+        <rect x="82" y="73" width="5" height="5"/><rect x="90" y="73" width="5" height="5"/>
+        <rect x="124" y="70" width="8" height="7"/>
+      </g>
+      <g class="rule">
+        <path d="M45 145H137V185H45Z M77 198H106 M44 257H81 M44 266H81 M44 275H81 M44 284H81 M44 293H81 M44 302H81"/>
+        <path d="M150 75H173V326 M148 201H173 M148 315H173"/>
+        <path d="M169 117H177 M169 235H177 M169 320H177"/>
+      </g>
+    </svg>
+    <div class="labels">
+      <div class="zone"><h3>Top · network</h3><span>Ethernet switch + Raspberry Pi</span><span class="text-small text-muted">Ports accessible from the front; short Ethernet runs.</span></div>
+      <div class="zone"><h3>Middle · compute</h3><span>Dell Inspiron on a ventilated stand</span><span class="text-small text-muted">Clear intake vents and enough room to open the lid.</span></div>
+      <div class="zone"><h3>Bottom · storage</h3><span>Cenmate enclosure + WD Passport</span><span class="text-small text-muted">Separate, stable surfaces; clear fan and drive access.</span></div>
+    </div>
+  </div>
+  <div class="dimensions text-small text-muted"><span>Starting envelope: 24″ W × 18″ D × 30″ H</span><span>Concept only · exact fit pending enclosure dimensions</span></div>
+</div>

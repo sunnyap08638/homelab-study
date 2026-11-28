@@ -2,7 +2,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 import app
 import wake
@@ -42,6 +42,21 @@ class NotesTest(unittest.TestCase):
 
 
 class WakeTest(unittest.TestCase):
+    def test_shutdown_claim_is_only_sent_after_wake_packet(self):
+        worker = wake.Worker("http://127.0.0.1:11434", "qwen3.8:27b", "00:11:22:33:44:55", "192.0.2.255")
+        online = MagicMock()
+        online.__enter__.return_value.read.return_value = b'{"models": [{"name": "qwen3.8:27b"}]}'
+        with (
+            patch.object(wake.HTTP, "open", side_effect=[OSError(), online, online]) as request,
+            patch.object(wake, "wake") as send,
+            patch.object(wake.time, "sleep"),
+        ):
+            worker._wait_until_ready()
+            worker._wait_until_ready()
+        send.assert_called_once()
+        headers = [call.args[0].get_header("X-mneme-wake") for call in request.call_args_list]
+        self.assertEqual(headers, [None, "1", None])
+
     def test_wake_packet(self):
         mac = bytes.fromhex("001122334455")
         self.assertEqual(wake.magic_packet("00-11-22-33-44-55"), b"\xff" * 6 + mac * 16)

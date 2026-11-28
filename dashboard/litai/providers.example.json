@@ -1,0 +1,8 @@
+{
+  "gmail": {"client_id": "", "client_secret": ""},
+  "microsoft": {"client_id": "", "client_secret": ""},
+  "twelve_key": "",
+  "twelve_display_rights_confirmed": false,
+  "tomtom_key": "",
+  "youtube_key": ""
+}

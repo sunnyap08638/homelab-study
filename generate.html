@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Generate · Mneme</title>
+  <link rel="stylesheet" href="/study.css">
+  <script defer src="/common.js"></script>
+  <script defer src="/attachments.js"></script>
+  <script defer src="/upload.js"></script>
+  <script defer src="/generate.js"></script>
+</head>
+<body>
+  <header class="home-header">
+    <a class="brand" href="/"><span aria-hidden="true">μ</span>Mneme</a>
+    <nav aria-label="Workspace">
+      <a href="/">Decks</a>
+      <a href="/import">Import</a>
+      <a href="/notes">Notes</a>
+      <a href="/generate" aria-current="page">Generate</a>
+    </nav>
+  </header>
+  <main class="workspace">
+    <div class="page-hero">
+      <p class="label">Flashcard studio</p>
+      <h1>Generate flashcards</h1>
+      <p>Turn class slides, notes, and reading excerpts into cards you can review and edit.</p>
+    </div>
+    <section class="session-panel" aria-labelledby="generation-session-title">
+      <div>
+        <p class="label">Gaming PC</p>
+        <h2 id="generation-session-title">Generation session</h2>
+        <p id="generation-session-status" role="status">Checking the worker…</p>
+      </div>
+      <div class="session-controls">
+        <button id="start-generation-session" class="primary" type="button" disabled>Start session</button>
+        <button id="end-generation-session" type="button" disabled>End session</button>
+      </div>
+      <p class="field-help">Start a session to wake the PC. It shuts down after 30 minutes of inactivity or when you end the session. Signing in puts you in control.</p>
+    </section>
+    <div class="generator-grid">
+      <section id="card-chat" aria-labelledby="source-title">
+        <h2 id="source-title">Source and directions</h2>
+        <p>Tell Mneme what to focus on, then paste text or attach a file.</p>
+        <p id="status" class="notice" role="status"></p>
+        <form id="chat-form" autocomplete="off">
+          <label for="chat-directions">What should the cards focus on?</label>
+          <textarea id="chat-directions" name="directions" required rows="2" maxlength="1000"
+            placeholder="Make five exam questions about the main arguments."></textarea>
+          <label for="chat-source">Paste an article or excerpt (optional)</label>
+          <textarea id="chat-source" name="source" rows="3" maxlength="3500"></textarea>
+          <label for="chat-file">Or choose a PDF, PowerPoint, JPEG, PNG, text, or Markdown file</label>
+          <p id="chat-file-limit"></p>
+          <input id="chat-file" name="file" type="file" accept=".pdf,.pptx,.jpg,.jpeg,.png,.txt,.md" aria-describedby="chat-file-limit">
+          <div id="chat-pages" hidden>
+            <button id="preview-document" type="button">Preview document</button>
+            <p id="source-selection" class="field-help" role="status"></p>
+            <label class="checkbox-label">
+              <input id="chat-visuals" type="checkbox">
+              Read figures or handwriting (up to two selections)
+            </label>
+            <p id="preview-help" class="field-help"></p>
+            <div id="source-previews" class="source-previews"></div>
+            <div id="preview-nav" hidden>
+              <button id="preview-previous" type="button">Previous</button>
+              <span id="preview-position"></span>
+              <button id="preview-next" type="button">Next</button>
+            </div>
+          </div>
+          <dialog id="preview-dialog">
+            <button id="close-preview" type="button">Close preview</button>
+            <div id="preview-detail"></div>
+          </dialog>
+          <button>Generate drafts</button>
+          <button type="button" class="cancel-upload" hidden>Cancel upload</button>
+        </form>
+      </section>
+      <section id="draft-review" aria-labelledby="drafts-title">
+        <h2 id="drafts-title">Review drafts</h2>
+        <p id="no-drafts">Cards will appear here after generation.</p>
+        <div id="chat-draft-picker" hidden>
+          <label for="chat-draft-set">Draft sets</label>
+          <select id="chat-draft-set"></select>
+        </div>
+        <form id="chat-save" hidden>
+          <p>Edit each side, add media, and choose which cards to save.</p>
+          <p class="field-help">Up to three attachments per side. JPEG, PNG, or WebP up to 8 MB. MP4 up to 25 MB.</p>
+          <div id="chat-drafts"></div>
+          <label for="chat-deck">Save to a deck</label>
+          <select id="chat-deck" name="deck"><option value="">Create or name a deck</option></select>
+          <div id="chat-new-deck">
+            <label for="chat-deck-name">Deck name</label>
+            <input id="chat-deck-name" name="name" required maxlength="100" value="Chat cards">
+          </div>
+          <button>Save selected cards</button>
+          <button id="clear-chat-drafts" type="button">Clear this draft set</button>
+        </form>
+        <p id="draft-status" class="notice" role="status"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
