@@ -3,6 +3,28 @@
 Updated 2026-11-28. This is a durable summary of the Mac conversation
 **Enable Always-On Homelab Codex**, not a migration of its full history.
 
+## Native import now available
+
+After the initial built-in Hand off failure, a custom native importer was
+implemented and tested. The normal homelab profile now contains the original
+UUID `01a21f9f-73a9-74b3-859e-74649ae4e8d2`, titled
+**Enable Always-On Homelab Codex**, with the HomeLab working directory.
+The imported snapshot was captured 2026-11-28 at 01:11:54 America/New_York.
+Native pagination returned 12 turns and 543 items. The desktop connector
+listed and read it on `codex-homelab`. A second import added nothing.
+
+The code lives in `native_history.py` in the private `codex-homelab` setup
+repository. It uses the experimental native rollout-path resume operation,
+not the built-in Hand off tool. It preserves the raw history prefix and UUID,
+does not edit SQLite, and refuses to replace existing destination histories.
+An isolated model-continuation test recalled historical branch names correctly
+without tools. The Mac original was not modified.
+
+Continue the homelab copy from this point. This is a one-way snapshot rather
+than live conversation merging; later Mac messages are not copied into it.
+Native backend listing and resume were verified. The phone's actual visual
+display still needs the user to open or refresh the host's chat list.
+
 ## User intent
 
 Sunny wants to work on projects from the phone when the MacBook and gaming PC
@@ -108,11 +130,11 @@ The available `codex migrate-rollouts` command only converts legacy history
 to paginated history; no reverse conversion was found in the checked CLI or
 documentation. No database changes or manual live-state copying were attempted.
 
-For continuation now, start a new chat in the Ubuntu HomeLab project and read
-`PROJECT_CONTEXT.md` plus this file. Resume that same remote conversation from
-the other device later. The original Mac conversation remains the full record.
-Do not describe these notes as a migrated transcript or retry the unsupported
-transfer unless a newer version explicitly supports paginated cross-host history.
+The new-chat-with-summary route was the initial fallback. It has since been
+superseded for this conversation by the custom native import described above.
+Built-in Hand off still rejects this history format; the custom importer uses
+a distinct experimental backend path. These notes remain a summary, separate
+from the full native rollout copied by the importer.
 
 ## Verified setup results
 
@@ -142,5 +164,5 @@ Git-ignored. Matching checksums verified the Mac and Ubuntu copies.
 This is a point-in-time text archive, not a native import or automatic live
 history sync. Tool traces, hidden reasoning and attachment binaries are not
 included. It may end during the response that created it. The original Mac
-conversation remains the full live record; native cross-host transfer has not
-succeeded. The archive can provide detailed source context to a new Ubuntu chat.
+conversation remains available; the newer native import is now the preferred
+continuation on Ubuntu. This archive remains a separate read-only snapshot.
