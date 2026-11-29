@@ -80,8 +80,9 @@ experimental; built-in Hand off remains a separate unsupported path for this for
 - Ten local tests passed. The live scanner accepted a generated video, blocked
   the harmless EICAR test signature and a renamed non-video, and promoted a checked
   copy through a fake import API without touching a real library.
-- Remaining: user must finish Seerr's first Jellyfin administrator sign-in and
-  library selection. At last check it had zero users and was not initialized.
-  For the setup form, Jellyfin URL is `100.75.237.37`, port `8096`, SSL off,
-  URL Base blank. No movie/TV downloads have been started; validate the complete
-  torrent-to-library route using the user's first requested title.
+- Seerr setup is complete. The user signed in, enabled the Movies and Shows
+  libraries, and the assistant finished the final services screen. Both Seerr
+  connection tests passed with all three quality profiles and the expected root
+  folders; the safety gate reported ready. No movie/TV downloads were started
+  during setup; validate the complete torrent-to-library route using the user's
+  first requested title.
