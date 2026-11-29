@@ -1,0 +1,85 @@
+name: media-downloads
+x-common: &common
+  restart: "no"
+  environment:
+    PUID: "1000"
+    PGID: "1000"
+    TZ: America/New_York
+    UMASK: "022"
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: "2"}
+services:
+  qbittorrent:
+    <<: *common
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: media-qbittorrent
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: America/New_York
+      WEBUI_PORT: "8080"
+    ports: ["127.0.0.1:8080:8080", "${TAILNET_IP}:8080:8080"]
+    volumes:
+      - ./config/qbittorrent:/config
+      - type: bind
+        source: /mnt/media/downloads/incoming
+        target: /inbox
+        bind: {create_host_path: false}
+    mem_limit: 512m
+  radarr:
+    <<: *common
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: media-radarr
+    ports: ["127.0.0.1:7878:7878", "${TAILNET_IP}:7878:7878"]
+    volumes:
+      - ./config/radarr:/config
+      - /mnt/media/movies:/data/movies
+      - /mnt/media/downloads/approved:/data/downloads/approved:ro
+    mem_limit: 512m
+  sonarr:
+    <<: *common
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: media-sonarr
+    ports: ["127.0.0.1:8989:8989", "${TAILNET_IP}:8989:8989"]
+    volumes:
+      - ./config/sonarr:/config
+      - /mnt/media/tv:/data/tv
+      - /mnt/media/downloads/approved:/data/downloads/approved:ro
+    mem_limit: 512m
+  prowlarr:
+    <<: *common
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: media-prowlarr
+    ports: ["127.0.0.1:9696:9696", "${TAILNET_IP}:9696:9696"]
+    volumes: ["./config/prowlarr:/config"]
+    mem_limit: 384m
+  seerr:
+    <<: *common
+    image: ghcr.io/seerr-team/seerr:latest
+    container_name: media-seerr
+    init: true
+    environment: {TZ: America/New_York, LOG_LEVEL: info}
+    ports: ["127.0.0.1:5055:5055", "${TAILNET_IP}:5055:5055"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["./config/seerr:/app/config"]
+    mem_limit: 768m
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+  gate:
+    <<: *common
+    build: .
+    image: homelab-media-gate:local
+    container_name: media-gate
+    user: "1000:1000"
+    environment: {TZ: America/New_York}
+    volumes:
+      - ./config/gate:/state
+      - ./secrets.json:/run/secrets/media.json:ro
+      - /mnt/media/downloads:/downloads
+    read_only: true
+    tmpfs: ["/tmp:size=768m,mode=1777"]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 2560m
+    cpus: 1.0

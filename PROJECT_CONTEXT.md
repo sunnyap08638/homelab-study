@@ -59,3 +59,29 @@ decisions, actual validation and remaining work here, then commit and push
 only the task's changes. Do not overwrite the imported history with a newer
 Mac snapshot after work has continued on Ubuntu. The custom importer is
 experimental; built-in Hand off remains a separate unsupported path for this format.
+
+## Jellyfin download requests — November 28, 2026
+
+- User requested movie and TV downloads only on explicit request, per-request
+  quality selection, and download safety checks.
+- Deployed `scripts/media-downloads/` to `/home/sunny/media-downloads` on Ubuntu.
+  Seerr is at `http://100.75.237.37:5055` over Tailscale. Radarr, Sonarr,
+  Prowlarr, qBittorrent and the quarantine gate are installed; original Jellyfin
+  libraries and its container are unchanged. YTS and Knaben search passed.
+- Quality profiles are 720p, 1080p (default), and 4K/2160p, without automatic
+  upgrades. No watchlist sync or automatic collection was configured.
+- Incoming torrents are isolated from library managers. The gate scans an
+  independent staging copy, checks paths/types, runs ClamAV and ffprobe, then
+  explicitly submits a copy import. Large files use overlapping byte scans with
+  reduced container-aware coverage; checks do not guarantee safety.
+- User systemd `media-downloads.service` supervises the expected USB drive,
+  stale bind mounts, and a 20 GiB free-space floor. Secrets and live configuration
+  remain outside Git. Operating details are in `scripts/media-downloads/README.md`.
+- Ten local tests passed. The live scanner accepted a generated video, blocked
+  the harmless EICAR test signature and a renamed non-video, and promoted a checked
+  copy through a fake import API without touching a real library.
+- Remaining: user must finish Seerr's first Jellyfin administrator sign-in and
+  library selection. At last check it had zero users and was not initialized.
+  For the setup form, Jellyfin URL is `100.75.237.37`, port `8096`, SSL off,
+  URL Base blank. No movie/TV downloads have been started; validate the complete
+  torrent-to-library route using the user's first requested title.
