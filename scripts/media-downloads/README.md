@@ -71,7 +71,9 @@ metadata, not every decoded frame. Keep media players and containers updated.
 In [qBittorrent](http://100.75.237.37:8080), tags show `safety-checking`,
 `safety-held`, or `safety-checks-passed`. Passing checks submits an import; it does
 not prove the library manager accepted it. The gate records the import command's
-status, and Seerr tracks the eventual library availability.
+status, and reconciles the download ID against actual import history. A completed
+command without an imported file is marked `import-review`; an expired command
+cannot stop checks on other downloads. Seerr tracks eventual library availability.
 
 Audit reports and definition health are in `~/media-downloads/config/gate/`.
 An interrupted or held scan requires review; it is never automatically approved.
@@ -136,5 +138,14 @@ cat scripts/media-downloads/live_scan_check.py | ssh codex-homelab 'docker exec 
 Unit tests cover traversal, symlinks, executables, scan failure, malformed videos,
 copy isolation and overlapping scan coverage. The live test uses a generated
 one-second video plus the harmless EICAR antivirus signature and a fake import
-API; it never writes into Jellyfin's libraries. An actual requested title is
-still needed to validate the complete torrent-to-library path.
+API; it never writes into Jellyfin's libraries. An actual requested title was
+used on December 1 to validate the complete torrent-to-library path.
+
+December 1 repair: normalize the torrent identifier to the library manager's
+uppercase form. Previously Radarr could not associate a lowercase ID with its
+grab history, then tried to parse the opaque hash directory as a movie title.
+Thirteen tests now cover this normalization, unsuccessful import commands, and
+history reconciliation after command expiry, in addition to the scanning checks.
+Godzilla Minus One's checked copy retained its recorded SHA-256, imported
+successfully, appeared in SunnyAp's Jellyfin movie library, and served a 1024-byte
+range with HTTP 206. The other two requests had no releases passing Radarr's rules.

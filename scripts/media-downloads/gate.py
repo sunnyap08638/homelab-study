@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -191,11 +192,40 @@ class Gate:
         atomic_json(self.root / (key + '.json'), report)
         name = 'DownloadedMoviesScan' if app == 'radarr' else 'DownloadedEpisodesScan'
         result = self.api(app, 'command', {'name': name, 'path': '/data/downloads/approved/' + key,
-                                         'downloadClientId': key, 'importMode': 'copy'})
+                                         'downloadClientId': key.upper(), 'importMode': 'copy'})
         report.update(status='import-submitted', commandId=result['id'], app=app)
         self.qbit('torrents/addTags', {'hashes': key, 'tags': 'safety-checks-passed'})
         self.qbit('torrents/removeTags', {'hashes': key, 'tags': 'safety-checking'})
         self.qbit('torrents/start', {'hashes': key})
+
+    def track_import(self, key, report):
+        """Reconcile an import against history; command completion alone proves nothing."""
+        app = report['app']
+        history = self.api(app, 'history?pageSize=100&sortKey=date&sortDirection=descending&downloadId=' + key.upper())
+        imports = [event for event in history.get('records', [])
+                   if str(event.get('downloadId', '')).lower() == key.lower()
+                   and event.get('eventType') == 'downloadFolderImported']
+        if imports:
+            sources = {event.get('data', {}).get('droppedPath') or event.get('sourceTitle')
+                       for event in imports}
+            expected = sum(bool(item.get('videoValidated')) for item in report.get('files', []))
+            report.update(status='imported' if len(sources) >= expected else 'partially-imported',
+                          importedFileCount=len(sources), confirmedAt=time.time())
+            return
+        try:
+            result = self.api(app, 'command/' + str(report['commandId']))
+        except urllib.error.HTTPError as error:
+            if error.code != 404:
+                raise
+            report.update(status='import-review', reason='Import command expired without an import history record')
+            return
+        report['commandStatus'] = result['status']
+        report['commandResult'] = result.get('result')
+        if result['status'] in ('completed', 'failed', 'aborted', 'cancelled'):
+            if result.get('result') != 'successful':
+                report.update(status='import-review', reason='Library manager did not import the checked files')
+            elif result['status'] == 'completed':
+                report.update(status='import-review', reason='Command completed but no imported file was confirmed')
 
     def tick(self):
         self.qbit('auth/login', {'username': 'sunny', 'password': self.secrets['password']})
@@ -212,8 +242,12 @@ class Gate:
             if path.exists():
                 report = json.loads(path.read_text())
                 if report['status'] == 'import-submitted':
-                    result = self.api(report['app'], 'command/' + str(report['commandId']))
-                    report['commandStatus'] = result['status']
+                    try:
+                        self.track_import(key, report)
+                        report.pop('trackingError', None)
+                    except Exception as error:
+                        # One failed/expired command must not block unrelated downloads.
+                        report['trackingError'] = type(error).__name__
                     atomic_json(path, report)
                 continue
             report = {'hash': key, 'category': torrent['category'], 'at': time.time(), 'status': 'checking'}

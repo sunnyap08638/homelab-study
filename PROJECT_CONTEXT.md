@@ -86,3 +86,24 @@ experimental; built-in Hand off remains a separate unsupported path for this for
   folders; the safety gate reported ready. No movie/TV downloads were started
   during setup; validate the complete torrent-to-library route using the user's
   first requested title.
+
+## Jellyfin import repair — December 1, 2026
+
+- Checked all three user requests. Only Godzilla Minus One (2023) had downloaded;
+  the approved 10,026,873,186-byte video was never imported because the gate sent
+  a lowercase torrent ID while Radarr tracked the uppercase form. Radarr then
+  tried to identify the opaque hash directory as a movie and imported nothing.
+- Corrected ID normalization and import verification. The gate now reconciles
+  real import history and marks unsuccessful/expired commands for review without
+  blocking unrelated downloads. Thirteen tests passed locally and on Ubuntu.
+  Previous source/image and the original report were preserved for rollback/audit.
+- Verified the approved movie's SHA-256 still matched its original scan report,
+  retried the copy import, and refreshed Jellyfin and Seerr. Godzilla Minus One
+  appeared in SunnyAp's library (Jellyfin item `8d34f5300ee8bb2ba64a9d64fcffa574`),
+  and a direct video range request returned HTTP 206 with 1024 bytes.
+  Seerr marks it available and the gate confirms imported. Private evidence:
+  `~/media-downloads/config/gate/verification.json`.
+- Godzilla Minus Zero and Ramayana: Rise of a Legend have not downloaded. Radarr
+  lists both as in cinemas, with minimum availability `released` and no digital
+  or physical release date. Fresh searches returned zero passing releases for
+  either request; their requested quality and eligibility rules were preserved.

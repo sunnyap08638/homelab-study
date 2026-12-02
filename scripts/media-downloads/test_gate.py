@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import urllib.error
 from unittest.mock import patch
 
 import gate
@@ -80,6 +81,7 @@ class GateTests(unittest.TestCase):
         self.assertFalse((approved / 'readme.txt').exists())
         imported = next(c[1] for c in self.calls if c[0] == 'import')
         self.assertEqual(imported['importMode'], 'copy')
+        self.assertEqual(imported['downloadClientId'], 'A'*40)
         report = json.loads((self.state / ('a'*40 + '.json')).read_text())
         self.assertEqual(report['status'], 'checked')
 
@@ -100,6 +102,38 @@ class GateTests(unittest.TestCase):
             coverage = gate.scan_file(path, self.root)
         self.assertEqual(pieces, [b'01234567', b'6789ABCD', b'CDEFGHIJ', b'IJ'])
         self.assertIn('limited', coverage)
+
+    def test_expired_command_is_held_for_review(self):
+        def api(app, endpoint, data=None):
+            if endpoint.startswith('history'):
+                return {'records': []}
+            raise urllib.error.HTTPError('http://radarr/command/1', 404, 'Not found', {}, None)
+        self.g.api = api
+        report = {'app': 'radarr', 'commandId': 1, 'status': 'import-submitted'}
+        self.g.track_import('a'*40, report)
+        self.assertEqual(report['status'], 'import-review')
+
+    def test_completed_unsuccessful_command_is_not_an_import(self):
+        self.g.api = lambda app, endpoint: {'records': []} if endpoint.startswith('history') else {
+            'status': 'completed', 'result': 'unsuccessful'}
+        report = {'app': 'radarr', 'commandId': 1, 'status': 'import-submitted'}
+        self.g.track_import('a'*40, report)
+        self.assertEqual(report['status'], 'import-review')
+        self.assertEqual(report['commandResult'], 'unsuccessful')
+
+    def test_import_history_recovers_expired_commands_case_insensitively(self):
+        def api(app, endpoint):
+            self.assertTrue(endpoint.startswith('history'))
+            return {'records': [
+                {'downloadId': 'A'*40, 'eventType': 'grabbed'},
+                {'downloadId': 'B'*40, 'eventType': 'downloadFolderImported'},
+                {'downloadId': 'A'*40, 'eventType': 'downloadFolderImported',
+                 'data': {'droppedPath': '/approved/Movie.mp4'}}]}
+        self.g.api = api
+        report = {'app': 'radarr', 'commandId': 1, 'files': [{'videoValidated': True}]}
+        self.g.track_import('a'*40, report)
+        self.assertEqual(report['status'], 'imported')
+        self.assertEqual(report['importedFileCount'], 1)
 
 
 if __name__ == '__main__':
