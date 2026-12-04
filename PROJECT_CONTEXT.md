@@ -107,3 +107,15 @@ experimental; built-in Hand off remains a separate unsupported path for this for
   lists both as in cinemas, with minimum availability `released` and no digital
   or physical release date. Fresh searches returned zero passing releases for
   either request; their requested quality and eligibility rules were preserved.
+
+## Clio and Kairos visible error chats — December 3, 2026
+
+- Added a read-only Ubuntu observer and minute timer; normal Clio schedules and
+  the existing Kairos repair worker are unchanged. See
+  `scripts/error-reporting/README.md` for chat IDs, coverage and operation.
+- Both native chats are visible through the remote app history. Labelled test
+  reports reached both, and the latest existing Kairos repair result was copied
+  to its chat. Six tests cover redaction, diagnostic-field selection, durable
+  deduplication, busy/offline delivery and ambiguous-acknowledgement recovery.
+- Private reports/outbox stay outside Git. Unlogged/unpersisted transient
+  exceptions cannot be detected, and native Codex downtime delays chat delivery.

@@ -1,0 +1,11 @@
+[Unit]
+Description=Deliver Clio and Kairos errors to visible homelab Codex chats
+After=codex-homelab.service docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/codex-workspace/projects/homelab/scripts/error_reports.py
+UMask=0077
+TimeoutStartSec=180
+MemoryMax=160M
+CPUQuota=20%
+Nice=15
