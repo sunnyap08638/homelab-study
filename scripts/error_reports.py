@@ -92,18 +92,20 @@ def collect(state):
             except (ValueError,OSError):continue
             if d.get('error') or d.get('status') in ('failed','needs_attention','needs-attention','ambiguous','missed'):
                 add('clio',str(p),{k:d[k] for k in ('job_id','occurrence','status','error','turn_id') if k in d})
-    try:q=json.loads(run('docker','exec','auto-apply','cat','/data/blocker-reports/repair-queue.json'))
+    kairos_scan = """import json,pathlib,re
+q=json.load(open('/data/blocker-reports/repair-queue.json'))
+for r in q.get('requests',[]):
+ p=r.get('file','')
+ if r.get('current') and re.fullmatch(r'/data/blocker-reports/[a-f0-9]+\\.json',p):
+  try:
+   d=json.load(open(p));r.update({k:d[k] for k in ('reason','status','createdAt') if k in d})
+  except (OSError,ValueError):pass
+print(json.dumps(q))
+"""
+    try:q=json.loads(run('docker','exec','auto-apply','python3','-c',kairos_scan))
     except Exception as exc:
         add('kairos','reporter collection',{'error':'Kairos blocker queue unavailable','type':type(exc).__name__});q={}
     for r in q.get('requests',[]):
-        # Resolve only canonical report files within the private blocker-report directory.
-        report_file=r.get('file','')
-        if r.get('current') and re.fullmatch(r'/data/blocker-reports/[a-f0-9]+\.json',report_file):
-            try:
-                details=json.loads(run('docker','exec','auto-apply','python3','-c',
-                    'import json,sys;d=json.load(open(sys.argv[1]));print(json.dumps({k:d[k] for k in ("reason","status","createdAt","category") if k in d}))',report_file))
-                r={**r,**details}
-            except Exception:pass
         add('kairos','blocker report',{k:r[k] for k in ('reportId','jobId','runId','company','title','category','current','needsUserInput','receiptProtected','repairCandidate','file','reason','status','createdAt') if k in r})
     repair=Path.home()/'.local/state/kairos-repair'
     for p in (repair/'runs').glob('*/receipt.json'):
