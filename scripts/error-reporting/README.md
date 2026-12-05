@@ -31,7 +31,9 @@ This is observation of reported logs and persisted errors, not instrumentation
 of every caught exception: transient failures neither logged nor persisted are
 not detectable. Docker logs must remain available between checks; host downtime
 longer than log retention may lose log-only events. Per-event private archives
-are retained; no automatic retry, upload, repair, or application is authorized.
+are retained. Report delivery itself never retries uploads, repairs code, or applies changes.
+On December 5 Sunny separately authorized the Clio automatic repair worker; see
+[Clio repair operation](../clio-repair/README.md). Kairos behavior is unchanged.
 
 Install the two unit files under `~/.config/systemd/user/`, run
 `systemctl --user daemon-reload`, then enable `codex-error-reports.timer`.
@@ -43,3 +45,10 @@ Use `--test-report` for explicitly labelled delivery tests. Run tests with
 Inspect with `systemctl --user status codex-error-reports.timer` and
 `journalctl --user -u codex-error-reports.service`. Pause only reporting with
 `systemctl --user stop codex-error-reports.timer`. No public listener is added.
+
+## Clio repair results
+
+The observer also relays private Clio repair outcomes, owner-action triage and
+unhealthy repair-worker status into the same visible Clio chat. These result
+reports cannot feed back into Clio repair input. The inbox remains read-only;
+the separate repair controller owns tests, bounded deployment and rollback.

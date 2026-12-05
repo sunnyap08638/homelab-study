@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Clio diagnostics for verified repair work every five minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=5min
+AccuracySec=10s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

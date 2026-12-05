@@ -119,3 +119,19 @@ experimental; built-in Hand off remains a separate unsupported path for this for
   deduplication, busy/offline delivery and ambiguous-acknowledgement recovery.
 - Private reports/outbox stay outside Git. Unlogged/unpersisted transient
   exceptions cannot be detected, and native Codex downtime delays chat delivery.
+
+## Clio automatic repair — December 5, 2026
+
+Sunny authorized automatic diagnosis, tested fixes and guarded deployment for Clio.
+The separate clio-repair.timer consumes private diagnostic events every five minutes;
+existing publishing schedules and the unrelated Kairos worker are unchanged. Codex
+proposes an isolated source patch using workspace-write and on-request approvals.
+A controller requires a new failing-before/passing-after regression, unchanged
+protection tests, permitted method-only diffs, matching live baselines, a drained
+media/upload window, deployed hash/health verification and rollback on failure.
+It preserves permission, approval, quota, account, dedup and no-replay controls.
+Blocked accounts/providers and expected content rejections are triaged separately.
+Private state lives in ~/.local/state/clio-repair; repair outcomes go to the existing
+visible Clio error reports chat. Fourteen repair tests and six observer tests pass.
+Runtime activation and the first diagnostic result are to be verified during rollout.
+See scripts/clio-repair/README.md for controls, limits and review-only cases.

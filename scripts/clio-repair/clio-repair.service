@@ -1,0 +1,14 @@
+[Unit]
+Description=Diagnose Clio errors and deploy verified bounded code repairs
+After=codex-error-reports.service docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/codex-workspace/projects/homelab/scripts/clio_repair.py
+Environment=GIT_TERMINAL_PROMPT=0
+UMask=0077
+TimeoutStartSec=45min
+MemoryHigh=768M
+MemoryMax=1G
+CPUQuota=100%
+Nice=15

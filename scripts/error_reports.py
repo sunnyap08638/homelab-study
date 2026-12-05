@@ -116,6 +116,23 @@ print(json.dumps(q))
         d=json.loads(health.read_text())
         if d.get('status') not in ('idle','completed','ready','busy'):
             add('kairos','repair health',{k:v for k,v in d.items() if k!='checkedAt'})
+    # Separate authorized Clio repair worker; observations never create repair loops.
+    repair=Path.home()/'.local/state/clio-repair'
+    for p in (repair/'runs').glob('*/receipt.json'):
+        try:d=json.loads(p.read_text())
+        except (OSError,ValueError):continue
+        add('clio','clio repair result', {k:d[k] for k in
+            ('run_id','status','finished_at','summary','root_cause','required_action','reason','reports','commit','verification','fleet_container_preserved') if k in d})
+    for p in (repair/'triage').glob('*.json'):
+        try:d=json.loads(p.read_text())
+        except (OSError,ValueError):continue
+        if d.get('status')=='needs_user_action':add('clio','clio repair triage',d)
+    health=repair/'health.json'
+    if health.exists():
+        try:d=json.loads(health.read_text())
+        except (OSError,ValueError):d={}
+        if d.get('status')=='needs_attention':
+            add('clio','clio repair health',{k:v for k,v in d.items() if k!='checked_at'})
     return events,now if not logs.returncode else since
 
 def queue(state, events, baseline=False):
