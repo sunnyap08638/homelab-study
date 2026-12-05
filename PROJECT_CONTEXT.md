@@ -133,5 +133,11 @@ It preserves permission, approval, quota, account, dedup and no-replay controls.
 Blocked accounts/providers and expected content rejections are triaged separately.
 Private state lives in ~/.local/state/clio-repair; repair outcomes go to the existing
 visible Clio error reports chat. Fourteen repair tests and six observer tests pass.
-Runtime activation and the first diagnostic result are to be verified during rollout.
+The user-level timer is enabled and active. The first live scan triaged one expected
+quality rejection, three account/permission reports and three provider/rate reports;
+it deferred Codex diagnosis because live host load/RAM failed the resource guard.
+No code fix or production deployment is claimed from that scan. Remaining validation:
+observe the first real eligible patch through the regression/deployment gate when
+resource headroom permits. Existing publishing remains unpaused and daily clipping
+enabled; neither setting was changed by repair activation.
 See scripts/clio-repair/README.md for controls, limits and review-only cases.
