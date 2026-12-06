@@ -134,3 +134,37 @@ experimental; built-in Hand off remains a separate unsupported path for this for
   public port 10000 pointing only to the player Unix socket. Tailscale may require
   its own Funnel web approval. Then verify external HTTPS, private manager UI,
   real browser playback, and revocation before declaring public sharing ready.
+
+## Clio and Kairos visible error chats — December 3, 2026
+
+- Added a read-only Ubuntu observer and minute timer; normal Clio schedules and
+  the existing Kairos repair worker are unchanged. See
+  `scripts/error-reporting/README.md` for chat IDs, coverage and operation.
+- Both native chats are visible through the remote app history. Labelled test
+  reports reached both, and the latest existing Kairos repair result was copied
+  to its chat. Six tests cover redaction, diagnostic-field selection, durable
+  deduplication, busy/offline delivery and ambiguous-acknowledgement recovery.
+- Private reports/outbox stay outside Git. Unlogged/unpersisted transient
+  exceptions cannot be detected, and native Codex downtime delays chat delivery.
+
+## Clio automatic repair — December 5, 2026
+
+Sunny authorized automatic diagnosis, tested fixes and guarded deployment for Clio.
+The separate clio-repair.timer consumes private diagnostic events every five minutes;
+existing publishing schedules and the unrelated Kairos worker are unchanged. Codex
+proposes an isolated source patch using workspace-write and on-request approvals.
+A controller requires a new failing-before/passing-after regression, unchanged
+protection tests, permitted method-only diffs, matching live baselines, a drained
+media/upload window, deployed hash/health verification and rollback on failure.
+It preserves permission, approval, quota, account, dedup and no-replay controls.
+Blocked accounts/providers and expected content rejections are triaged separately.
+Private state lives in ~/.local/state/clio-repair; repair outcomes go to the existing
+visible Clio error reports chat. Fourteen repair tests and six observer tests pass.
+The user-level timer is enabled and active. The first live scan triaged one expected
+quality rejection, three account/permission reports and three provider/rate reports;
+it deferred Codex diagnosis because live host load/RAM failed the resource guard.
+No code fix or production deployment is claimed from that scan. Remaining validation:
+observe the first real eligible patch through the regression/deployment gate when
+resource headroom permits. Existing publishing remains unpaused and daily clipping
+enabled; neither setting was changed by repair activation.
+See scripts/clio-repair/README.md for controls, limits and review-only cases.
