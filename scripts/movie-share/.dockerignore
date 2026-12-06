@@ -1,0 +1,6 @@
+state
+__pycache__
+*.pyc
+test_*.py
+manager.py
+admin.*

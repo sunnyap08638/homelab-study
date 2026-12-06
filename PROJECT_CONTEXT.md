@@ -107,3 +107,30 @@ experimental; built-in Hand off remains a separate unsupported path for this for
   lists both as in cinemas, with minimum availability `released` and no digital
   or physical release date. Fresh searches returned zero passing releases for
   either request; their requested quality and eligibility rules were preserved.
+
+## Movie-only sharing links
+
+- User requested a sendable movie link that grants no other homelab access.
+  Implemented `scripts/movie-share/` and installed in `/home/sunny/movie-share`.
+- The private manager reuses the Mount Olympus login, lists Jellyfin movies,
+  creates 720p/1080p browser copies, and creates/revokes links with 6/24/48-hour
+  or 7-day expiry. Tokens are shown once and stored only as SHA-256 hashes.
+- The public player is a separate read-only Docker container with no network
+  interface, no library mount, credentials, admin routes or Docker socket. Its
+  only writable mount holds a local Unix socket. It reads only the public share
+  registry and prepared copies, checking share-scoped signed cookies and live
+  expiry/revocation on media requests. Original media is never modified.
+- Ten access/range/path tests passed on Mac and Ubuntu. A real temporary FFmpeg
+  job produced an MP4, the installed player served HTTP 206, and revocation made
+  the existing playback cookie fail with 404. Test shares/videos were removed.
+  Generic player layout was browser-checked; authenticated admin API listed 28
+  movies. Browser Basic-auth prevented admin UI interaction in the preview tab.
+- Activation remains blocked by host permissions: unprivileged `tailscale serve`
+  returned `Access denied: serve config denied` and requested sudo. Existing
+  private 443/8443 routes are unchanged. Public Funnel is NOT enabled.
+- User's final activation command:
+  `ssh -t codex-homelab 'sudo bash /home/sunny/movie-share/enable-sharing.sh'`.
+  The reviewed helper preserves routes, adds private `/movie-shares` on 443 and
+  public port 10000 pointing only to the player Unix socket. Tailscale may require
+  its own Funnel web approval. Then verify external HTTPS, private manager UI,
+  real browser playback, and revocation before declaring public sharing ready.
