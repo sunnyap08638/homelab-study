@@ -295,7 +295,9 @@ class Handler(BaseHTTPRequestHandler):
                           data=json.dumps(body).encode() if body is not None else None,
                           headers={"Content-Type": "application/json"})
         try:
-            with urlopen(request, timeout=5) as response:
+            # Only a read-only aggregate snapshot gets the longer processing window.
+            timeout = 60 if path == "/api/upload-agent" and body is None else 5
+            with urlopen(request, timeout=timeout) as response:
                 self.json(response.status, json.load(response))
         except HTTPError as error:
             with error:
@@ -312,7 +314,7 @@ class Handler(BaseHTTPRequestHandler):
             self.json(503, {"error": "Clio is available on the live dashboard."})
             return
         try:
-            with urlopen(Request("http://127.0.0.1:8765" + upstream), timeout=5) as response:
+            with urlopen(Request("http://127.0.0.1:8765" + upstream), timeout=30) as response:
                 data = response.read(2 * 1024 * 1024 + 1)
                 if len(data) > 2 * 1024 * 1024:
                     raise ValueError("Asset too large")

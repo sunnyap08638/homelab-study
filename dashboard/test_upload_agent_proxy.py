@@ -16,6 +16,7 @@ class AgentProxyTests(unittest.TestCase):
             reply.read.return_value=b'<html>Agent</html>'
             self.assertEqual(self.request('/clio/upload-agent')[0],200)
             self.assertEqual(call.call_args.args[0].full_url,'http://127.0.0.1:8765/upload-agent?embedded=1')
+            self.assertEqual(call.call_args.kwargs['timeout'],30)
         self.assertEqual(self.request('/clio/upload-agent/static/../../secret')[0],404)
         self.assertEqual(self.request('/api/clio/upload-agent?target=elsewhere')[0],404)
 
@@ -32,5 +33,16 @@ class AgentProxyTests(unittest.TestCase):
             request=call.call_args.args[0]
             self.assertEqual(request.full_url,'http://127.0.0.1:8765/api/upload-agent')
             self.assertEqual(json.loads(request.data),payload)
+            self.assertEqual(call.call_args.kwargs['timeout'],5)
+
+    def test_read_only_snapshot_can_finish_during_capture_load(self):
+        self.server.dashboard=object()
+        with patch('server.urlopen') as call:
+            reply=call.return_value.__enter__.return_value
+            reply.status=200
+            reply.read.return_value=b'{"settings":{"paused":false,"channels":{}}}'
+            self.assertEqual(self.request('/api/clio/upload-agent')[0],200)
+            self.assertIsNone(call.call_args.args[0].data)
+            self.assertEqual(call.call_args.kwargs['timeout'],60)
 
 if __name__=='__main__': unittest.main()
