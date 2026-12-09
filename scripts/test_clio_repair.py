@@ -46,6 +46,19 @@ class RepairTests(unittest.TestCase):
    args=call.call_args.args[0];self.assertIn('none',args);self.assertIn('--read-only',args)
    self.assertIn('768m',args);self.assertIn('1g',args);self.assertIn('--pids-limit',args)
    self.assertFalse(any('project-clio_clio-data' in str(a) for a in args))
+ def test_private_worktree_tests_use_matching_nonroot_owner(self):
+  with tempfile.TemporaryDirectory() as tmp,patch.object(m.subprocess,'run') as call,patch.object(m.os,'getuid',return_value=1234),patch.object(m.os,'getgid',return_value=2345):
+   call.return_value=Mock(returncode=0,stdout='',stderr='')
+   m.docker_test(Path(tmp),'image',['test_repair_x'],Path(tmp)/'out')
+   args=call.call_args.args[0]
+   self.assertEqual(args[args.index('--user')+1],'1234:2345')
+   self.assertIn('/data:rw,size=128m,uid=1234,gid=2345',args)
+   self.assertIn(str(Path(tmp))+':/app:ro',args)
+ def test_root_cannot_run_repair_tests(self):
+  with tempfile.TemporaryDirectory() as tmp,patch.object(m.os,'getuid',return_value=0),patch.object(m.subprocess,'run') as call:
+   with self.assertRaisesRegex(ValueError,'unprivileged'):
+    m.docker_test(Path(tmp),'image',['test_repair_x'],Path(tmp)/'out')
+   call.assert_not_called()
  def test_busy_work_defers_without_touching_docker_or_git(self):
   with patch.object(m,'active_work',return_value=['running']),patch.object(m,'run') as command:
    out=m.deploy(Path('/tmp/work'),'base',['discover.py'],[],Path('/tmp/receipt'))
