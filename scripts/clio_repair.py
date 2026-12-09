@@ -152,8 +152,11 @@ def validate_changes(work,base,tests):
 
 
 def docker_test(work,image,tests,receipt):
- args=['docker','run','--rm','--network','none','--read-only','--cpus','1','--memory','768m','--memory-swap','1g','--pids-limit','128',
-  '--tmpfs','/tmp:rw,size=128m','--tmpfs','/data:rw,size=128m,uid=10001,gid=10001',
+ # Repair worktrees stay private (0700/0600); use their owner's non-root UID.
+ uid,gid=os.getuid(),os.getgid()
+ if uid==0:raise ValueError('Repair tests must run as an unprivileged worktree owner.')
+ args=['docker','run','--rm','--network','none','--read-only','--user',f'{uid}:{gid}','--cpus','1','--memory','768m','--memory-swap','1g','--pids-limit','128',
+  '--tmpfs','/tmp:rw,size=128m','--tmpfs',f'/data:rw,size=128m,uid={uid},gid={gid}',
   '-v',str(work)+':/app:ro','-e','PYTHONDONTWRITEBYTECODE=1','--entrypoint','python',image,'-m','unittest',*tests,'-v']
  p=subprocess.run(args,capture_output=True,text=True,timeout=240)
  receipt.write_text(redact(p.stdout+'\n'+p.stderr)[-120000:]);os.chmod(receipt,0o600)
